@@ -1,0 +1,147 @@
+/*
+ * Lucarne OS — design tokens. Unique source de vérité visuelle.
+ * Thème : le carnet d'une naturaliste en 2040 — papier, encre, brume, éclats vifs.
+ */
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/fraunces-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/fraunces-latin-800-normal.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/fraunces-latin-400-italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson';
+  src: url('/fonts/atkinson-hyperlegible-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson';
+  src: url('/fonts/atkinson-hyperlegible-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson';
+  src: url('/fonts/atkinson-hyperlegible-latin-400-italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  /* Typographie */
+  --font-title: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  --font-text: 'Atkinson', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.5rem;
+  --fs-xxl: 2.25rem;
+
+  /* Espacements (échelle de 4 px) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  /* Rayons */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 26px;
+  --r-pill: 999px;
+
+  /* Durées & courbes */
+  --t-fast: 120ms;
+  --t-med: 220ms;
+  --t-slow: 420ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+
+  /* Éclats vifs (créatures, accents) — identiques jour et nuit */
+  --c-vermillon: #f2542d;
+  --c-lagon: #0fa3a3;
+  --c-safran: #f2b134;
+  --c-mousse: #6c8a2e;
+  --c-orchidee: #8b5cf6;
+  --c-corail: #ff7a8a;
+  --c-luciole: #ffcf5a;
+
+  /* Thème clair (jour) */
+  --paper: #f5f0e6;
+  --paper-2: #ece5d6;
+  --paper-3: #ddd3bf;
+  --paper-glass: rgba(245, 240, 230, 0.82);
+  --ink: #1b2130;
+  --ink-2: #3d4558;
+  --ink-3: #6a7182;
+  --ink-4: #9aa0ab;
+  --line: rgba(27, 33, 48, 0.14);
+  --line-strong: rgba(27, 33, 48, 0.32);
+  --accent: #d9431f;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(242, 84, 45, 0.12);
+  --focus: #0b8b8b;
+  --ok: #3f7d2a;
+  --warn: #b7791f;
+  --danger: #c0392b;
+  --sel: rgba(15, 163, 163, 0.16);
+  --shadow-1: 0 1px 2px rgba(27, 33, 48, 0.12), 0 2px 6px rgba(27, 33, 48, 0.08);
+  --shadow-2: 0 6px 18px rgba(27, 33, 48, 0.16), 0 2px 4px rgba(27, 33, 48, 0.1);
+  --shadow-3: 0 22px 60px rgba(14, 18, 30, 0.32), 0 6px 16px rgba(14, 18, 30, 0.16);
+  --ruled: rgba(15, 120, 160, 0.13);
+  --margin-line: rgba(242, 84, 45, 0.35);
+  --scrim: rgba(10, 14, 24, 0.38);
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --paper: #161d2b;
+  --paper-2: #1d2636;
+  --paper-3: #2a3446;
+  --paper-glass: rgba(18, 24, 36, 0.8);
+  --ink: #ece5d6;
+  --ink-2: #c5bfb2;
+  --ink-3: #959cab;
+  --ink-4: #6b7385;
+  --line: rgba(236, 229, 214, 0.12);
+  --line-strong: rgba(236, 229, 214, 0.28);
+  --accent: #ff7b55;
+  --accent-ink: #1b1209;
+  --accent-soft: rgba(255, 123, 85, 0.14);
+  --focus: #4fd1c5;
+  --ok: #8bc34a;
+  --warn: #f2b134;
+  --danger: #ff6b6b;
+  --sel: rgba(79, 209, 197, 0.18);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.25);
+  --shadow-2: 0 6px 18px rgba(0, 0, 0, 0.4), 0 2px 4px rgba(0, 0, 0, 0.3);
+  --shadow-3: 0 22px 60px rgba(0, 0, 0, 0.55), 0 6px 16px rgba(0, 0, 0, 0.35);
+  --ruled: rgba(120, 190, 220, 0.08);
+  --margin-line: rgba(255, 123, 85, 0.3);
+  --scrim: rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}

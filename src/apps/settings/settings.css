@@ -1,0 +1,50 @@
+.settings {
+  height: 100%;
+  padding: var(--sp-5);
+  display: grid;
+  align-content: start;
+  gap: var(--sp-5);
+}
+.set-about {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.set-logo {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+}
+.set-name {
+  font-size: var(--fs-xl);
+}
+.set-group h3 {
+  margin: 0 0 var(--sp-2);
+  font-family: var(--font-title);
+  font-size: var(--fs-lg);
+}
+.set-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
+  border-bottom: 1px dashed var(--line);
+}
+.set-row .tabs {
+  min-width: 200px;
+}
+.set-label {
+  font-weight: 700;
+}
+.set-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
