@@ -5,9 +5,10 @@
 - Phase 1 : démarrage inline, fond d'écran vivant (île procédurale, jour/nuit et lune réels, météo, phare, lucioles, créatures), notification de Pip, gestionnaire de fenêtres, barre des tâches, lanceur, mode téléphone, Réglages.
 - Phase 2 : système de fichiers virtuel (fichiers cachés, dossier verrouillé, croquis utilisateur), Fichiers (puzzle de réparation, mot de passe), Notes (carnets riches, croquis, liens), Terminal (commandes, cachées, complétion, historique), Croquis (pinceaux, annuler/rétablir, PNG), Courrier (16 mails + corbeille, pièces jointes), Visionneuse.
 
+- Phase 3 : moteur d'échecs maison (0x88, Zobrist, PVS alpha-bêta, approfondissement itératif, TT, quiescence, MVV-LVA, killers, historique, extension d'échec, coup nul, LMR, évaluation progressive), Web Worker, livre d'ouvertures, perft validés (initiale 1-5, Kiwipete 1-4, positions 3/4/5), interface (clic-clic, glisser-déposer, promotion, flèches, barre d'évaluation, PGN), 87 problèmes générés et vérifiés exactement, 3 parties célèbres commentées.
+
 ## Reste à faire
-- Phases 3 à 8.
+- Phases 4 à 8.
 
 ## Problèmes connus
 - Les applis non terminées sont masquées (`READY` dans `src/os/apps.tsx`).
-- Le problème d'échecs de Pip (`src/chess/pipPuzzle.ts`) est provisoire jusqu'à la génération en phase 3.

@@ -6,3 +6,9 @@
 - `tsx` ajouté en dev pour exécuter les scripts TypeScript hors ligne (génération des problèmes, Making-of).
 - Le fond d'écran est une vue de profil de l'île (plus spectaculaire) ; la Carte est la vue de dessus du même champ de hauteur (une coupe du relief alimente la silhouette du fond).
 - Paramètre d'URL `?heure=HH:MM` pour simuler l'heure (tests, captures, curieux) ; sinon heure réelle du visiteur.
+- Moteur : représentation 0x88 (simple, rapide en JS) ; recherche PVS + fenêtres d'aspiration + LMR en plus des techniques demandées, pour la force à temps égal.
+- Tables pièce-case de type « PeSTO » (valeurs publiques de la communauté) + structure de pions, paire de fous, colonnes ouvertes, bouclier du roi, « mop-up » en finale.
+- Problèmes : positions tirées de parties d'entraînement bruitées du moteur contre lui-même ; vérification exacte par un solveur sans élagage (pas de mat plus court, clé unique ET suite unique le long de la ligne principale) ; le test Vitest refait la vérification complète.
+- Dans les problèmes, tout coup qui maintient un mat forcé dans le nombre de coups restant est accepté (vérifié par le solveur exact).
+- Un second worker d'analyse alimente la barre d'évaluation ; un worker occupé est redémarré pour annuler (la recherche est synchrone).
+- Niveaux : Débutant = profondeur 2 + bruit fort (±140 cp) ; Club = profondeur 3 bruitée ou recherche 0,7 s ; Expert = 2,5 s d'approfondissement itératif.
