@@ -1520,3 +1520,26 @@ button.chip:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* --- Diagramme d'échecs statique (notes, courrier) ------------------------ */
+.diagram {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  overflow: hidden;
+  flex: none;
+}
+.diagram-sq {
+  background: #efe3c8;
+  display: grid;
+  place-items: center;
+}
+.diagram-sq.is-dark {
+  background: #8fa38a;
+}
+.diagram-sq svg {
+  width: 92%;
+  height: 92%;
+}

@@ -2,10 +2,12 @@
 
 ## Fait
 - Phase 0 : outillage (Vite, React, TS strict, ESLint, Vitest, Playwright).
-- Phase 1 : démarrage inline (2,3 s, passable, une seule fois), fond d'écran vivant (île procédurale, jour/nuit réel, lune réelle, météo, phare, lucioles, créatures), notification de Pip, gestionnaire de fenêtres (déplacer, redimensionner, réduire, agrandir, ancrer, Alt+J), barre des tâches, lanceur, mode téléphone, Réglages.
+- Phase 1 : démarrage inline, fond d'écran vivant (île procédurale, jour/nuit et lune réels, météo, phare, lucioles, créatures), notification de Pip, gestionnaire de fenêtres, barre des tâches, lanceur, mode téléphone, Réglages.
+- Phase 2 : système de fichiers virtuel (fichiers cachés, dossier verrouillé, croquis utilisateur), Fichiers (puzzle de réparation, mot de passe), Notes (carnets riches, croquis, liens), Terminal (commandes, cachées, complétion, historique), Croquis (pinceaux, annuler/rétablir, PNG), Courrier (16 mails + corbeille, pièces jointes), Visionneuse.
 
 ## Reste à faire
-- Phases 2 à 8.
+- Phases 3 à 8.
 
 ## Problèmes connus
 - Les applis non terminées sont masquées (`READY` dans `src/os/apps.tsx`).
+- Le problème d'échecs de Pip (`src/chess/pipPuzzle.ts`) est provisoire jusqu'à la génération en phase 3.

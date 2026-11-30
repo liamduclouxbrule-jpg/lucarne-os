@@ -165,7 +165,7 @@ function PhoneApp() {
           <Glyph name="back" size={20} />
           <span>Accueil</span>
         </button>
-        <h2 className="ph-apptitle">{win.title}</h2>
+        <h2 className="ph-apptitle">{APPS[win.app].name}</h2>
         <button className="ph-close" onClick={() => closeWin(win.id)} aria-label="Fermer l'appli">
           <Glyph name="close" size={18} />
         </button>

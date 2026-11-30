@@ -1,0 +1,126 @@
+.sketch {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--paper-2);
+}
+.sk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1.5px solid var(--line);
+  background: var(--paper);
+}
+.sk-tools .tab {
+  padding: 4px 10px;
+}
+.sk-colors {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sk-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  padding: 0;
+  transition: transform var(--t-fast) var(--ease-spring);
+}
+.sk-swatch:hover {
+  transform: scale(1.15);
+}
+.sk-swatch.is-on {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink);
+}
+.sk-custom {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px dashed var(--ink-3);
+  background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  cursor: pointer;
+}
+.sk-custom input {
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+}
+.sk-size {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sk-size-dot {
+  border-radius: 50%;
+  max-width: 20px;
+  max-height: 20px;
+  border: 1px solid var(--line-strong);
+}
+.sk-size input {
+  width: 96px;
+  accent-color: var(--accent);
+}
+.sk-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.sk-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-3);
+}
+.sk-canvas {
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1200 / 840;
+  background: #fbf7ee;
+  border-radius: 4px;
+  box-shadow: var(--shadow-2);
+  touch-action: none;
+  cursor: crosshair;
+}
+.sketch.is-phone .sk-toolbar {
+  order: 2;
+  border-bottom: 0;
+  border-top: 1.5px solid var(--line);
+  gap: 6px;
+  padding: 6px 8px;
+}
+.sketch.is-phone .sk-actions {
+  margin-left: 0;
+}
+.sk-save {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--scrim);
+  z-index: 5;
+}
+.sk-save-box {
+  width: min(380px, 92%);
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-5);
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-3);
+}
+.sk-save-box label {
+  display: grid;
+  gap: 6px;
+}
+.sk-save-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}

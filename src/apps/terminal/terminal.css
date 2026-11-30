@@ -1,0 +1,70 @@
+.term {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #141a26;
+  color: #d9e2ec;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.term-scroll {
+  flex: 1;
+  padding: 12px 14px;
+  scrollbar-color: #3a4459 transparent;
+}
+.term-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.term-line.is-err {
+  color: #ff8a7a;
+}
+.term-line.is-dim {
+  color: #7c879a;
+}
+.term-line.is-ok {
+  color: #8fd18b;
+}
+.term-line.is-accent {
+  color: #ffcf5a;
+}
+.term-line.is-pip {
+  color: #9fd8ff;
+  font-style: italic;
+}
+.term-line.is-ascii {
+  color: #7ef0e0;
+  white-space: pre;
+}
+.term-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.term-prompt {
+  color: #8fd18b;
+  white-space: nowrap;
+}
+.term-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  outline: none;
+  font: inherit;
+  caret-color: #ffcf5a;
+}
+.term-keys {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid #2a3346;
+  overflow-x: auto;
+}
+@media (max-width: 767px) {
+  .term-input {
+    font-size: 16px;
+  }
+}
