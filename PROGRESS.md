@@ -7,8 +7,10 @@
 
 - Phase 3 : moteur d'échecs maison (0x88, Zobrist, PVS alpha-bêta, approfondissement itératif, TT, quiescence, MVV-LVA, killers, historique, extension d'échec, coup nul, LMR, évaluation progressive), Web Worker, livre d'ouvertures, perft validés (initiale 1-5, Kiwipete 1-4, positions 3/4/5), interface (clic-clic, glisser-déposer, promotion, flèches, barre d'évaluation, PGN), 87 problèmes générés et vérifiés exactement, 3 parties célèbres commentées.
 
+- Phase 4 : 40 créatures procédurales (génome → SVG animé), Bestiaire (fiches, filtres combinables, recherche, tri, fiche verrouillée « ??? »), Tier list (glisser-déposer souris et tactile, sélection au toucher/clavier, partage par URL, export PNG), Carte procédurale (aquarelle, relief, brouillard de guerre lié aux notes lues, panneau des espèces, « Aller à », îlot caché).
+
 ## Reste à faire
-- Phases 4 à 8.
+- Phases 5 à 8.
 
 ## Problèmes connus
 - Les applis non terminées sont masquées (`READY` dans `src/os/apps.tsx`).

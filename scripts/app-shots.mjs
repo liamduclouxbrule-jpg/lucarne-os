@@ -5,7 +5,8 @@ const apps = appsArg.split(',');
 const mobile = mode === 'mobile';
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: mobile, hasTouch: mobile });
-await ctx.addInitScript(() => { if (!localStorage.getItem('lucarne:v1')) localStorage.setItem('lucarne:v1', JSON.stringify({ state: { bootSeen: true }, version: 1 })); });
+const extra = JSON.parse(process.env.STATE ?? '{}');
+await ctx.addInitScript((extra) => { if (!localStorage.getItem('lucarne:v1')) localStorage.setItem('lucarne:v1', JSON.stringify({ state: { bootSeen: true, ...extra }, version: 1 })); }, extra);
 const page = await ctx.newPage();
 const errors = [];
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -14,7 +15,7 @@ await page.goto(`http://localhost:4173/?heure=${hour}`);
 await page.waitForTimeout(1200);
 await page.evaluate(() => document.querySelectorAll('.notice-x').forEach((b) => b.click()));
 for (const app of apps) {
-  const [id, ...steps] = app.split(':');
+  const [id, ...steps] = app.split('|');
   if (mobile) {
     if (await page.locator('.ph-appview').isVisible()) await page.locator('.ph-back').click();
     await page.locator(`.ph-home [data-app="${id}"]`).first().click();

@@ -18,7 +18,7 @@ export const HABITATS: Record<HabitatId, Habitat> = {
   anse: { id: 'anse', name: 'Anse du Phare', biome: 'plage et prairie côtière', c: [0.68, 0.6], color: '#e9c46a' },
   foret: { id: 'foret', name: 'Forêt de Brumeloup', biome: 'forêt de brume', c: [0.38, 0.38], color: '#4f772d' },
   lande: { id: 'lande', name: 'Lande Haute', biome: 'lande et tourbières', c: [0.52, 0.48], color: '#a68a64' },
-  falaises: { id: 'falaises', name: 'Falaises de Gravecœur', biome: 'falaises et éboulis', c: [0.61, 0.29], color: '#8d99ae' },
+  falaises: { id: 'falaises', name: 'Falaises de Gravecœur', biome: 'falaises et éboulis', c: [0.63, 0.34], color: '#8d99ae' },
   marais: { id: 'marais', name: 'Marais des Échos', biome: 'marais et roselières', c: [0.33, 0.6], color: '#588157' },
   recif: { id: 'recif', name: 'Récif des Lanternes', biome: 'lagon et récif corallien', c: [0.5, 0.76], color: '#2a9d8f' },
   ilot: { id: 'ilot', name: 'Îlot sans nom', biome: 'rocher isolé', c: [0.865, 0.135], color: '#6d597a' },

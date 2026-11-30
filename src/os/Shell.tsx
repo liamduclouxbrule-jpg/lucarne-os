@@ -64,6 +64,13 @@ function useBoot(): boolean {
 function usePipGreeting(ready: boolean) {
   useEffect(() => {
     if (!ready) return;
+    // Lien partagé d'une tier list : on l'ouvre directement
+    const tl = /[#&]tl=([A-Za-z0-9-]*)/.exec(location.hash);
+    if (tl && isAvailable('bestiary')) {
+      openApp('bestiary', { tab: 'tier', tl: tl[1] });
+      history.replaceState(null, '', location.pathname + location.search);
+      return;
+    }
     const returning = useOS.getState().secrets.length > 0 || useOS.getState().progress.notesRead.length > 0;
     const t = window.setTimeout(() => {
       sfx('notify');

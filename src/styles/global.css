@@ -1543,3 +1543,15 @@ button.chip:hover {
   width: 92%;
   height: 92%;
 }
+
+/* En thème sombre, les créatures (trait d'encre) sont posées sur un disque de papier. */
+:root[data-theme='dark'] .bs-card-art,
+:root[data-theme='dark'] .tl-token-art,
+:root[data-theme='dark'] .vw-species-art,
+:root[data-theme='dark'] .mp-creature span:first-child {
+  background: radial-gradient(circle, rgba(236, 228, 208, 0.92) 0 52%, rgba(236, 228, 208, 0) 71%);
+  border-radius: 50%;
+}
+:root[data-theme='dark'] .bs-detail-art {
+  background: radial-gradient(circle at 50% 45%, #efe6d2 0 45%, #d8ccb0 70%, #b9ab8c);
+}

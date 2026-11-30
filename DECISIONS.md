@@ -12,3 +12,6 @@
 - Dans les problèmes, tout coup qui maintient un mat forcé dans le nombre de coups restant est accepté (vérifié par le solveur exact).
 - Un second worker d'analyse alimente la barre d'évaluation ; un worker occupé est redémarré pour annuler (la recherche est synchrone).
 - Niveaux : Débutant = profondeur 2 + bruit fort (±140 cp) ; Club = profondeur 3 bruitée ou recherche 0,7 s ; Expert = 2,5 s d'approfondissement itératif.
+- Tier list : glisser-déposer maison par événements pointeur (souris et tactile) + alternative « toucher puis toucher un rang » et raccourcis clavier S/A/B/C/D ; état encodé dans l'ancre `#tl=` (indices base 36), ouvert automatiquement au démarrage.
+- Carte : rendu 420×420 par tranches (aucun gel de l'interface), mis en cache ; l'îlot caché est recouvert d'une texture de mer copiée à côté tant que les coordonnées ne sont pas saisies.
+- En thème sombre, les créatures sont posées sur un disque « papier » pour garder le trait d'encre lisible.
