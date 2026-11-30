@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Lucarne OS — l'ordinateur d'Iris</title>
+    <meta name="description" content="Le bureau d'Iris Morel, naturaliste de l'archipel de Velune. Iris n'est pas là… Tu veux jeter un œil ?" />
+    <meta name="theme-color" content="#0f1522" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/fraunces-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      (function () {
+        var d = document.documentElement, seen = false, h = new Date().getHours();
+        try { var s = localStorage.getItem('lucarne:v1'); seen = !!(s && JSON.parse(s).state && JSON.parse(s).state.bootSeen); } catch (e) {}
+        var m = /[?&]heure=(\d{1,2})/.exec(location.search); if (m) h = +m[1];
+        if (/[?&]boot=1/.test(location.search)) seen = false;
+        d.dataset.boot = seen ? 'skip' : 'play';
+        d.dataset.sky = h >= 21 || h < 6 ? 'night' : h < 8 || h >= 19 ? 'dusk' : 'day';
+      })();
+    </script>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+      html { background: #0f1522; }
+      html[data-sky='day'] body { background: linear-gradient(#8fc3d8, #e9dcc0 62%, #5aa0a6 62.2%, #2f6f7d); }
+      html[data-sky='dusk'] body { background: linear-gradient(#36406b, #e79a6f 60%, #2d4f6c 60.2%, #1b2f45); }
+      html[data-sky='night'] body { background: linear-gradient(#060b18, #16223d 60%, #0b1a2a 60.2%, #07111c); }
+      #boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, #1a2540, #0b0f1a 70%); color: #efe7d6; font-family: Georgia, serif; transition: opacity .45s ease, visibility .45s; }
+      html[data-boot='skip'] #boot { display: none; }
+      #boot.out { opacity: 0; visibility: hidden; }
+      #boot .b-wrap { display: grid; justify-items: center; gap: 14px; }
+      #boot svg { width: 112px; height: 112px; overflow: visible; }
+      #boot .ring { fill: none; stroke: #efe7d6; stroke-width: 3; stroke-dasharray: 302; stroke-dashoffset: 302; animation: bdraw .9s cubic-bezier(.6,0,.2,1) forwards; }
+      #boot .bar { stroke: #efe7d6; stroke-width: 2; opacity: 0; animation: bfade .4s .6s forwards; }
+      #boot .pupil { fill: #ffb347; transform-origin: 50px 50px; transform: scale(0); animation: bpop .5s .85s cubic-bezier(.3,1.6,.5,1) forwards; filter: drop-shadow(0 0 10px #ffb347); }
+      #boot .word { font-size: 30px; letter-spacing: .32em; text-indent: .32em; opacity: 0; animation: bfade .6s 1s forwards; }
+      #boot .sub { font: italic 14px Georgia, serif; opacity: 0; color: #a9b3c7; animation: bfade .6s 1.35s forwards; }
+      @keyframes bdraw { to { stroke-dashoffset: 0; } }
+      @keyframes bfade { to { opacity: 1; } }
+      @keyframes bpop { to { transform: scale(1); } }
+      @media (prefers-reduced-motion: reduce) { #boot * { animation-duration: .01s !important; animation-delay: 0s !important; } }
+    </style>
+  </head>
+  <body>
+    <div id="boot" role="presentation" aria-hidden="true">
+      <div class="b-wrap">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="ring" cx="50" cy="50" r="48" transform="rotate(-90 50 50)" />
+          <line class="bar" x1="2" y1="50" x2="98" y2="50" />
+          <line class="bar" x1="50" y1="2" x2="50" y2="98" />
+          <circle class="pupil" cx="50" cy="50" r="11" />
+        </svg>
+        <div class="word">LUCARNE</div>
+        <div class="sub">réveil de l'ordinateur d'Iris…</div>
+      </div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
