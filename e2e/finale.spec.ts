@@ -18,8 +18,13 @@ test('le mot de passe ouvre Veilleur/ et déclenche la finale', async ({ page })
   await expect(page.locator('.fn-line').first()).toBeVisible({ timeout: 5000 });
   await page.locator('.fn-skip').click();
   await expect(page.locator('.fn-card')).toContainText('Le Veilleur');
-  await page.getByRole('button', { name: 'Revenir au bureau' }).click();
+  await page.getByRole('button', { name: 'Les coulisses (Making-of)' }).click();
   await expect(page.locator('.finale')).toHaveCount(0);
   await expect(page.locator('.secret-counter').first()).toContainText('1/12');
+  await expect(page.locator('.mo-head')).toContainText('Comment Lucarne a été construit');
+  await page.getByRole('tab', { name: 'Le moteur pense' }).click();
+  await expect(page.locator('.mo-branch').first()).toBeVisible({ timeout: 10000 });
+  await page.getByRole('tab', { name: 'Le prompt' }).click();
+  await expect(page.locator('.mo-prompt')).toContainText('Lucarne');
   expect(errors).toEqual([]);
 });

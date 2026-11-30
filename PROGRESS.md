@@ -1,22 +1,25 @@
-# Avancement
+# Avancement — Terminé
 
 ## Fait
-- Phase 0 : outillage (Vite, React, TS strict, ESLint, Vitest, Playwright).
-- Phase 1 : démarrage inline, fond d'écran vivant (île procédurale, jour/nuit et lune réels, météo, phare, lucioles, créatures), notification de Pip, gestionnaire de fenêtres, barre des tâches, lanceur, mode téléphone, Réglages.
-- Phase 2 : système de fichiers virtuel (fichiers cachés, dossier verrouillé, croquis utilisateur), Fichiers (puzzle de réparation, mot de passe), Notes (carnets riches, croquis, liens), Terminal (commandes, cachées, complétion, historique), Croquis (pinceaux, annuler/rétablir, PNG), Courrier (16 mails + corbeille, pièces jointes), Visionneuse.
+- Phase 0 : outillage (Vite 8, React 19, TS strict, Zustand, ESLint, Vitest, Playwright).
+- Phase 1 : démarrage inline (2,3 s, passable, une seule fois), fond d'écran vivant (île procédurale, jour/nuit et lune réels, météo, phare, lucioles, créatures), notification de Pip, gestionnaire de fenêtres, barre des tâches, lanceur, Réglages.
+- Phase 2 : système de fichiers virtuel, Fichiers (fichiers cachés, puzzle de réparation, mot de passe), Notes, Terminal, Croquis, Courrier (16 mails + corbeille), Visionneuse.
+- Phase 3 : moteur d'échecs maison (perft validés), Web Worker, interface complète, 87 problèmes vérifiés, 3 parties célèbres commentées.
+- Phase 4 : 40 créatures procédurales, Bestiaire, Tier list (partage URL, export PNG), Carte procédurale (brouillard, îlot caché).
+- Phase 5 : Pip (serverless Anthropic en streaming, actions sur l'OS, indices progressifs, mode hors ligne).
+- Phase 6 : Radio Velune (musique générative, morse caché), 12 secrets, finale du Veilleur.
+- Phase 7 : mode téléphone, accessibilité, performance.
+- Phase 8 : Making-of (chronologie git, statistiques, décisions, prompt, réflexion du moteur en direct), README.
 
-- Phase 3 : moteur d'échecs maison (0x88, Zobrist, PVS alpha-bêta, approfondissement itératif, TT, quiescence, MVV-LVA, killers, historique, extension d'échec, coup nul, LMR, évaluation progressive), Web Worker, livre d'ouvertures, perft validés (initiale 1-5, Kiwipete 1-4, positions 3/4/5), interface (clic-clic, glisser-déposer, promotion, flèches, barre d'évaluation, PGN), 87 problèmes générés et vérifiés exactement, 3 parties célèbres commentées.
+## Vérification finale
+- `npm run check` : typecheck, lint, 155 tests Vitest — vert.
+- Playwright : 29 scénarios (desktop 1440×900 et mobile 390×844), aucune erreur console — vert.
+- Bundle initial : ≈ 106 Ko gzip (JS) + 6,5 Ko (CSS).
+- Lighthouse mobile : performance 96, accessibilité 100, bonnes pratiques 100, SEO 91.
 
-- Phase 4 : 40 créatures procédurales (génome → SVG animé), Bestiaire (fiches, filtres combinables, recherche, tri, fiche verrouillée « ??? »), Tier list (glisser-déposer souris et tactile, sélection au toucher/clavier, partage par URL, export PNG), Carte procédurale (aquarelle, relief, brouillard de guerre lié aux notes lues, panneau des espèces, « Aller à », îlot caché).
-
-- Phase 5 : Pip (fenêtre de chat, streaming, fonction serverless `api/chat.ts`, actions sur l'OS, indices progressifs, mode hors ligne scripté, limite quotidienne, secret de la bonne question).
-
-- Phase 6 : Radio Velune (musique générative selon l'heure et la météo, 4 stations, visualiseur, fréquence cachée 106,6 MHz en morse), histoire complète, 12 secrets fonctionnels, finale (le Veilleur se lève derrière l'île, aveu de Pip, fiche n° 41, lettre).
-
-- Phase 7 : mode téléphone peaufiné (gestes, Konami tactile, retour), accessibilité (rôles ARIA, tailles de police, navigation clavier), éclairage nocturne, Lighthouse mobile : performance 96, accessibilité 95, bonnes pratiques 96 ; bundle initial ≈ 113 Ko gzip (JS + CSS).
-
-## Reste à faire
-- Phase 8 : Making-of, README, vérification finale.
-
-## Problèmes connus
-- Les applis non terminées sont masquées (`READY` dans `src/os/apps.tsx`).
+## Limites connues
+- Bonus non réalisés : Arène, version anglaise, appareil photo.
+- La limite de 30 messages/jour de Pip est approximative côté serveur (mémoire de l'instance, sans base de données) ; le compteur côté client complète.
+- Pip en ligne n'a pas été testé avec une vraie clé dans cet environnement (le mode hors ligne, lui, est couvert par les tests).
+- Sur Vercel, le dépôt est cloné sans historique : la chronologie du Making-of provient du fichier `src/generated/makingof.json` versionné, régénéré à chaque build local.
+- La Lumelle (secret 4) n'apparaît qu'entre 22 h et 5 h, heure réelle (ou via `?heure=23:00`).

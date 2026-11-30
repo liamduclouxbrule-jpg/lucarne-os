@@ -172,7 +172,7 @@ export const APPS: Record<AppId, AppDef> = {
 };
 
 /** Applis terminées et testées (les autres restent masquées). */
-export const READY = new Set<AppId>(['settings', 'files', 'notes', 'mail', 'terminal', 'sketch', 'viewer', 'chess', 'bestiary', 'map', 'pip', 'radio']);
+export const READY = new Set<AppId>(['settings', 'files', 'notes', 'mail', 'terminal', 'sketch', 'viewer', 'chess', 'bestiary', 'map', 'pip', 'radio', 'makingof']);
 export const isAvailable = (id: AppId) => READY.has(id) && !APPS[id].hidden?.();
 
 export const APP_ORDER: AppId[] = ['pip', 'mail', 'notes', 'files', 'bestiary', 'map', 'chess', 'radio', 'terminal', 'sketch', 'makingof', 'settings'];

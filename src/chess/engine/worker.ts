@@ -14,6 +14,8 @@ export interface GoMessage {
   mode: 'play' | 'analyse';
   level?: Level;
   timeMs?: number;
+  /** Analyse : envoyer d'abord le score exact (faible profondeur) de chaque coup racine. */
+  roots?: boolean;
 }
 
 const searcher = new Searcher();
@@ -62,12 +64,22 @@ self.onmessage = (e: MessageEvent<GoMessage | { type: 'stop' } | { type: 'new' }
         }
       }
       if (level === 'club') {
-        const res = searcher.search(pos, { timeMs: 700, maxDepth: 5 });
+        if (msg.roots) {
+    const list = searcher.scoreRootMoves(pos, 3, 1500).map((r) => ({ move: moveToUci(r.move), score: r.score }));
+    list.sort((a, b) => b.score - a.score);
+    self.postMessage({ type: 'roots', id, list });
+  }
+  const res = searcher.search(pos, { timeMs: 700, maxDepth: 5 });
         if (Math.abs(res.score) > 29000 || Math.random() < 0.6) best = { move: res.move, score: res.score };
       }
       setTimeout(() => self.postMessage({ type: 'bestmove', id, move: moveToUci(best.move), score: best.score }), level === 'debutant' ? 450 : 150);
       return;
     }
+  }
+  if (msg.roots) {
+    const list = searcher.scoreRootMoves(pos, 3, 1500).map((r) => ({ move: moveToUci(r.move), score: r.score }));
+    list.sort((a, b) => b.score - a.score);
+    self.postMessage({ type: 'roots', id, list });
   }
   const res = searcher.search(pos, {
     timeMs: msg.timeMs ?? 2500,

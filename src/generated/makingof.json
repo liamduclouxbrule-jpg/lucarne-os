@@ -1,0 +1,92 @@
+{
+ "generatedAt": "2026-11-30T13:54:58.765Z",
+ "commits": [
+  {
+   "hash": "e4b6a92",
+   "date": "2026-11-30T12:34:44+00:00",
+   "subject": "Phase 0 : outillage (Vite, React, TS strict, ESLint, Vitest, Playwright), plan et décisions"
+  },
+  {
+   "hash": "63e073e",
+   "date": "2026-11-30T12:57:41+00:00",
+   "subject": "Phase 1 : démarrage, fond d'écran vivant jour/nuit, notification de Pip, gestionnaire de fenêtres, mode téléphone"
+  },
+  {
+   "hash": "b6b5390",
+   "date": "2026-11-30T13:11:54+00:00",
+   "subject": "Phase 2 : système de fichiers virtuel, Fichiers, Notes, Terminal, Croquis, Courrier, Visionneuse"
+  },
+  {
+   "hash": "3472118",
+   "date": "2026-11-30T13:12:29+00:00",
+   "subject": "Tests E2E : corbeille du courrier"
+  },
+  {
+   "hash": "54fbfa1",
+   "date": "2026-11-30T13:28:21+00:00",
+   "subject": "Phase 3 : moteur d'échecs maison (perft validés), Web Worker, interface Échecs, 87 problèmes vérifiés, parties célèbres"
+  },
+  {
+   "hash": "e7ced1b",
+   "date": "2026-11-30T13:36:24+00:00",
+   "subject": "Phase 4 : créatures procédurales, Bestiaire, Tier list (partage URL, export PNG), Carte procédurale avec brouillard et îlot caché"
+  },
+  {
+   "hash": "cfc6373",
+   "date": "2026-11-30T13:42:30+00:00",
+   "subject": "Phase 5 : Pip (serverless Anthropic en streaming, actions sur l'OS, indices progressifs, mode hors ligne)"
+  },
+  {
+   "hash": "d3d3914",
+   "date": "2026-11-30T13:48:01+00:00",
+   "subject": "Phase 6 : Radio Velune (musique générative, morse caché), 12 secrets, finale du Veilleur"
+  },
+  {
+   "hash": "41be4c9",
+   "date": "2026-11-30T13:50:17+00:00",
+   "subject": "Phase 7 : finitions téléphone, accessibilité, performance (Lighthouse mobile 96), revue visuelle"
+  }
+ ],
+ "stats": {
+  "commits": 9,
+  "files": 125,
+  "codeFiles": 115,
+  "lines": 18623,
+  "byExt": {
+   "ts": 7867,
+   "mjs": 87,
+   "tsx": 5968,
+   "css": 4701
+  },
+  "unitTests": 157,
+  "e2eTests": 15,
+  "puzzles": 87,
+  "creatures": 40,
+  "mails": 18,
+  "secrets": 12
+ },
+ "decisions": [
+  "Projet dans un dossier `lucarne/` à la racine du dépôt ; Vite 8 + React 19 + TS strict + Zustand 5 (versions courantes du registre).",
+  "Polices : Fraunces (titres) et Atkinson Hyperlegible (texte), OFL, fichiers woff2 latin copiés dans `public/fonts` (aucun CDN) ; le terminal utilise la police monospace du système (pas de 3e police).",
+  "`@playwright/test` épinglé en 1.63.0 pour correspondre au Chromium préinstallé.",
+  "`tsx` ajouté en dev pour exécuter les scripts TypeScript hors ligne (génération des problèmes, Making-of).",
+  "Le fond d'écran est une vue de profil de l'île (plus spectaculaire) ; la Carte est la vue de dessus du même champ de hauteur (une coupe du relief alimente la silhouette du fond).",
+  "Paramètre d'URL `?heure=HH:MM` pour simuler l'heure (tests, captures, curieux) ; sinon heure réelle du visiteur.",
+  "Moteur : représentation 0x88 (simple, rapide en JS) ; recherche PVS + fenêtres d'aspiration + LMR en plus des techniques demandées, pour la force à temps égal.",
+  "Tables pièce-case de type « PeSTO » (valeurs publiques de la communauté) + structure de pions, paire de fous, colonnes ouvertes, bouclier du roi, « mop-up » en finale.",
+  "Problèmes : positions tirées de parties d'entraînement bruitées du moteur contre lui-même ; vérification exacte par un solveur sans élagage (pas de mat plus court, clé unique ET suite unique le long de la ligne principale) ; le test Vitest refait la vérification complète.",
+  "Dans les problèmes, tout coup qui maintient un mat forcé dans le nombre de coups restant est accepté (vérifié par le solveur exact).",
+  "Un second worker d'analyse alimente la barre d'évaluation ; un worker occupé est redémarré pour annuler (la recherche est synchrone).",
+  "Niveaux : Débutant = profondeur 2 + bruit fort (±140 cp) ; Club = profondeur 3 bruitée ou recherche 0,7 s ; Expert = 2,5 s d'approfondissement itératif.",
+  "Tier list : glisser-déposer maison par événements pointeur (souris et tactile) + alternative « toucher puis toucher un rang » et raccourcis clavier S/A/B/C/D ; état encodé dans l'ancre `#tl=` (indices base 36), ouvert automatiquement au démarrage.",
+  "Carte : rendu 420×420 par tranches (aucun gel de l'interface), mis en cache ; l'îlot caché est recouvert d'une texture de mer copiée à côté tant que les coordonnées ne sont pas saisies.",
+  "En thème sombre, les créatures sont posées sur un disque « papier » pour garder le trait d'encre lisible.",
+  "`@anthropic-ai/sdk` ajouté (uniquement côté serveur, dans `api/chat.ts`) : SDK officiel pour le streaming ; jamais importé par le client.",
+  "Pip en ligne : runtime Edge de Vercel, texte brut en streaming ; `max_tokens` 400, 12 derniers messages, effort `low`, réflexion désactivée sur Haiku pour que les jetons servent à la réponse.",
+  "Sans clé, en cas de limite ou d'erreur, l'API répond 200 avec `x-pip: offline` : le client bascule sur le moteur scripté sans aucune erreur dans la console. Un middleware Vite fait de même en local.",
+  "Limite de 30 messages/jour : compteur côté client (persisté) + compteur en mémoire par instance côté serveur (approximatif, sans base de données).",
+  "La « bonne question » (secret 11) est détectée côté client par une expression régulière, avec une réponse écrite à la main, identique en ligne et hors ligne.",
+  "Secret radio : validé après 3 s d'écoute de 106,6 MHz ; les fragments s'affichent dans la boîte de mot de passe (le 3e en morse, à décoder avec la note « Aide-mémoire morse »).",
+  "Finale : superposition chargée à la demande ; le Veilleur est dessiné derrière l'île (il « se lève ») ; après la finale, il reste visible la nuit, à demi levé."
+ ]
+}

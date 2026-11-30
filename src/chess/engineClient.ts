@@ -8,7 +8,10 @@ export type EngineInfo = SearchInfo & { id: number };
 export class EngineClient {
   private w!: Worker;
   private seq = 0;
-  private pending = new Map<number, { resolve: (r: { move: string | null; score: number; book?: boolean }) => void; onInfo?: (i: EngineInfo) => void }>();
+  private pending = new Map<
+    number,
+    { resolve: (r: { move: string | null; score: number; book?: boolean }) => void; onInfo?: (i: EngineInfo) => void; onRoots?: (l: { move: string; score: number }[]) => void }
+  >();
 
   constructor() {
     this.spawn();
@@ -21,6 +24,7 @@ export class EngineClient {
       const p = this.pending.get(d.id);
       if (!p) return;
       if (d.type === 'info') p.onInfo?.(d);
+      else if (d.type === 'roots') p.onRoots?.(d.list);
       else if (d.type === 'bestmove') {
         this.pending.delete(d.id);
         p.resolve(d);
@@ -28,10 +32,10 @@ export class EngineClient {
     };
   }
 
-  go(msg: Omit<GoMessage, 'type' | 'id'>, onInfo?: (i: EngineInfo) => void) {
+  go(msg: Omit<GoMessage, 'type' | 'id'>, onInfo?: (i: EngineInfo) => void, onRoots?: (l: { move: string; score: number }[]) => void) {
     const id = ++this.seq;
     const promise = new Promise<{ move: string | null; score: number; book?: boolean }>((resolve) => {
-      this.pending.set(id, { resolve, onInfo });
+      this.pending.set(id, { resolve, onInfo, onRoots });
       this.w.postMessage({ ...msg, type: 'go', id });
     });
     return { id, promise };
