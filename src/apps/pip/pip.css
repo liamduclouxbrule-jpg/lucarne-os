@@ -1,0 +1,110 @@
+.pip {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, #3b4a7a 18%, var(--paper)), var(--paper) 60%);
+}
+.pip-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1.5px solid var(--line);
+}
+.pip-portrait {
+  width: 62px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 207, 90, 0.35), transparent 70%);
+  animation: pip-breathe 4s ease-in-out infinite;
+}
+@keyframes pip-breathe {
+  50% {
+    transform: scale(1.05);
+  }
+}
+.pip-name {
+  font-size: var(--fs-xl);
+}
+.pip-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-3);
+}
+.pip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.pip-dot.is-busy {
+  background: var(--c-safran);
+  animation: dot 0.8s infinite;
+}
+.pip-log {
+  flex: 1;
+  min-height: 0;
+  padding: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.pip-msg {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  max-width: 88%;
+  animation: rise-in var(--t-med) var(--ease-out);
+}
+.pip-msg.is-user {
+  align-self: flex-end;
+}
+.pip-bubble {
+  padding: 9px 14px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--paper-2);
+  border: 1.5px solid var(--line);
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+.pip-msg.is-user .pip-bubble {
+  border-radius: 16px 16px 4px 16px;
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.pip-typing {
+  display: inline-flex;
+  gap: 4px;
+}
+.pip-typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  animation: dot 0.9s infinite;
+}
+.pip-typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.pip-typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.pip-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 var(--sp-4) var(--sp-2);
+}
+.pip-input {
+  display: flex;
+  gap: 8px;
+  padding: var(--sp-3);
+  border-top: 1.5px solid var(--line);
+}
+.pip-input .field {
+  font-size: 16px;
+}

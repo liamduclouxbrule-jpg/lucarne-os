@@ -15,3 +15,8 @@
 - Tier list : glisser-déposer maison par événements pointeur (souris et tactile) + alternative « toucher puis toucher un rang » et raccourcis clavier S/A/B/C/D ; état encodé dans l'ancre `#tl=` (indices base 36), ouvert automatiquement au démarrage.
 - Carte : rendu 420×420 par tranches (aucun gel de l'interface), mis en cache ; l'îlot caché est recouvert d'une texture de mer copiée à côté tant que les coordonnées ne sont pas saisies.
 - En thème sombre, les créatures sont posées sur un disque « papier » pour garder le trait d'encre lisible.
+- `@anthropic-ai/sdk` ajouté (uniquement côté serveur, dans `api/chat.ts`) : SDK officiel pour le streaming ; jamais importé par le client.
+- Pip en ligne : runtime Edge de Vercel, texte brut en streaming ; `max_tokens` 400, 12 derniers messages, effort `low`, réflexion désactivée sur Haiku pour que les jetons servent à la réponse.
+- Sans clé, en cas de limite ou d'erreur, l'API répond 200 avec `x-pip: offline` : le client bascule sur le moteur scripté sans aucune erreur dans la console. Un middleware Vite fait de même en local.
+- Limite de 30 messages/jour : compteur côté client (persisté) + compteur en mémoire par instance côté serveur (approximatif, sans base de données).
+- La « bonne question » (secret 11) est détectée côté client par une expression régulière, avec une réponse écrite à la main, identique en ligne et hors ligne.

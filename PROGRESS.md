@@ -9,8 +9,10 @@
 
 - Phase 4 : 40 créatures procédurales (génome → SVG animé), Bestiaire (fiches, filtres combinables, recherche, tri, fiche verrouillée « ??? »), Tier list (glisser-déposer souris et tactile, sélection au toucher/clavier, partage par URL, export PNG), Carte procédurale (aquarelle, relief, brouillard de guerre lié aux notes lues, panneau des espèces, « Aller à », îlot caché).
 
+- Phase 5 : Pip (fenêtre de chat, streaming, fonction serverless `api/chat.ts`, actions sur l'OS, indices progressifs, mode hors ligne scripté, limite quotidienne, secret de la bonne question).
+
 ## Reste à faire
-- Phases 5 à 8.
+- Phases 6 à 8.
 
 ## Problèmes connus
 - Les applis non terminées sont masquées (`READY` dans `src/os/apps.tsx`).

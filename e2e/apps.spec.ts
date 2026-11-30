@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { boot, openViaUI, trackErrors, isMobile } from './helpers';
 
-const APPS = ['mail', 'notes', 'files', 'terminal', 'sketch', 'chess', 'bestiary', 'map'];
+const APPS = ['mail', 'notes', 'files', 'terminal', 'sketch', 'chess', 'bestiary', 'map', 'pip'];
 
 test('chaque appli s’ouvre sans erreur', async ({ page }) => {
   const errors = trackErrors(page);
