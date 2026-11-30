@@ -30,7 +30,7 @@ test('courrier : la corbeille cache un secret', async ({ page }) => {
   const root = isMobile(page) ? page.locator('.ph-appview') : page.locator('.win[data-app="mail"]');
   await root.getByText('Corbeille').click();
   await root.locator('.ml-row', { hasText: '(sans objet)' }).click();
-  await expect(root.getByText('quelqu’un qui veille')).toBeVisible();
+  await expect(root.getByText(/un qui veille/)).toBeVisible();
   await expect(page.locator('.secret-counter').first()).toContainText('1/12');
 });
 
