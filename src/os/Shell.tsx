@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Wallpaper } from './Wallpaper';
 import { Desktop } from './Desktop';
 import { Phone } from './phone/Phone';
@@ -9,6 +9,7 @@ import { isAvailable, openApp } from './apps';
 import { sfx } from './sound';
 
 const BOOT_MS = 2300;
+const Finale = lazy(() => import('./Finale'));
 
 function useTheme() {
   const pref = useOS((s) => s.settings.theme);
@@ -96,10 +97,16 @@ export function Shell() {
   const booted = useBoot();
   const phone = useIsPhone();
   usePipGreeting(booted);
+  const finale = useUI((s) => s.finaleActive);
   return (
-    <div className={`shell${booted ? ' is-ready' : ''}`}>
+    <div className={`shell${booted ? ' is-ready' : ''}${finale ? ' is-finale' : ''}`}>
       <Wallpaper layout={phone ? 'phone' : 'desktop'} />
       {phone ? <Phone /> : <Desktop />}
+      {finale && (
+        <Suspense fallback={null}>
+          <Finale />
+        </Suspense>
+      )}
     </div>
   );
 }

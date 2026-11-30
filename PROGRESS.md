@@ -11,8 +11,10 @@
 
 - Phase 5 : Pip (fenêtre de chat, streaming, fonction serverless `api/chat.ts`, actions sur l'OS, indices progressifs, mode hors ligne scripté, limite quotidienne, secret de la bonne question).
 
+- Phase 6 : Radio Velune (musique générative selon l'heure et la météo, 4 stations, visualiseur, fréquence cachée 106,6 MHz en morse), histoire complète, 12 secrets fonctionnels, finale (le Veilleur se lève derrière l'île, aveu de Pip, fiche n° 41, lettre).
+
 ## Reste à faire
-- Phases 6 à 8.
+- Phases 7 et 8.
 
 ## Problèmes connus
 - Les applis non terminées sont masquées (`READY` dans `src/os/apps.tsx`).

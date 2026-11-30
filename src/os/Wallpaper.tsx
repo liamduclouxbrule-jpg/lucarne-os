@@ -4,6 +4,7 @@ import { useOS, useUI } from './store';
 import { usePrefersReducedMotion } from './hooks';
 import { openApp } from './apps';
 import { discover } from './secrets';
+import { isDarkTheme } from './time';
 
 let currentScene: IslandScene | null = null;
 /** Accès au paysage (appareil photo, finale). */
@@ -17,6 +18,7 @@ export function Wallpaper({ layout }: { layout: 'desktop' | 'phone' }) {
   const aurora = useOS((s) => s.progress.aurora);
   const finale = useUI((s) => s.finale);
   const finaleActive = useUI((s) => s.finaleActive);
+  const finaleDone = useOS((s) => s.progress.finale);
   const reduced = prefersReduced || motionSetting === 'reduce';
 
   useEffect(() => {
@@ -50,8 +52,9 @@ export function Wallpaper({ layout }: { layout: 'desktop' | 'phone' }) {
   }, [layout]);
 
   useEffect(() => {
-    sceneRef.current?.setOptions({ reducedMotion: reduced, aurora, veilleur: finale, forceNight: finaleActive });
-  }, [reduced, aurora, finale, finaleActive]);
+    // Après la finale, le Veilleur reste visible la nuit, à demi levé derrière l'île.
+    sceneRef.current?.setOptions({ reducedMotion: reduced, aurora, veilleur: finaleActive ? finale : finaleDone && isDarkTheme() ? 0.45 : 0, forceNight: finaleActive });
+  }, [reduced, aurora, finale, finaleActive, finaleDone]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();

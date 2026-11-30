@@ -1555,3 +1555,15 @@ button.chip:hover {
 :root[data-theme='dark'] .bs-detail-art {
   background: radial-gradient(circle at 50% 45%, #efe6d2 0 45%, #d8ccb0 70%, #b9ab8c);
 }
+
+/* Pendant la finale, le bureau s'efface devant l'île. */
+.shell.is-finale .desk-icons,
+.shell.is-finale .velune-widget,
+.shell.is-finale .taskbar,
+.shell.is-finale .notices,
+.shell.is-finale .ph-home,
+.shell.is-finale .ph-status {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s ease;
+}

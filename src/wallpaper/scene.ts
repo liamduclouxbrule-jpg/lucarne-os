@@ -902,7 +902,8 @@ export class IslandScene {
     }
     ctx.globalAlpha = 1;
 
-    // Créatures volantes (derrière l'île pour la profondeur : non, devant — elles survolent)
+    // Le Veilleur se lève derrière l'île
+    if (this.opts.veilleur > 0) this.drawVeilleur(ctx);
     ctx.drawImage(this.land, 0, 0, W, H);
 
     // Faisceau du phare
@@ -973,7 +974,6 @@ export class IslandScene {
       }
     }
 
-    if (this.opts.veilleur > 0) this.drawVeilleur(ctx);
   }
 
   private drawAurora(ctx: CanvasRenderingContext2D) {
@@ -1216,7 +1216,7 @@ export class IslandScene {
     const size = Math.min(this.W, this.H) * 0.42;
     const cx = this.cabin.x || this.W / 2;
     const rise = (1 - Math.pow(1 - p, 3)) * size * 0.75;
-    const y = this.horizon - rise - size * 0.15 + Math.sin(this.t * 0.8) * 6;
+    const y = this.horizon - rise + size * 0.25 + Math.sin(this.t * 0.8) * 6;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.5 * p;

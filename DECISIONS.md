@@ -20,3 +20,5 @@
 - Sans clé, en cas de limite ou d'erreur, l'API répond 200 avec `x-pip: offline` : le client bascule sur le moteur scripté sans aucune erreur dans la console. Un middleware Vite fait de même en local.
 - Limite de 30 messages/jour : compteur côté client (persisté) + compteur en mémoire par instance côté serveur (approximatif, sans base de données).
 - La « bonne question » (secret 11) est détectée côté client par une expression régulière, avec une réponse écrite à la main, identique en ligne et hors ligne.
+- Secret radio : validé après 3 s d'écoute de 106,6 MHz ; les fragments s'affichent dans la boîte de mot de passe (le 3e en morse, à décoder avec la note « Aide-mémoire morse »).
+- Finale : superposition chargée à la demande ; le Veilleur est dessiné derrière l'île (il « se lève ») ; après la finale, il reste visible la nuit, à demi levé.
