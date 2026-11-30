@@ -45,7 +45,7 @@ function NoticeCard({ n }: { n: Notice }) {
 export function Notices() {
   const notices = useUI((s) => s.notices);
   return (
-    <div className="notices" aria-label="Notifications">
+    <div className="notices" role="region" aria-label="Notifications">
       {notices.map((n) => (
         <NoticeCard key={n.id} n={n} />
       ))}

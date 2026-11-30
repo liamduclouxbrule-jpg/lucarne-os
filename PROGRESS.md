@@ -13,8 +13,10 @@
 
 - Phase 6 : Radio Velune (musique générative selon l'heure et la météo, 4 stations, visualiseur, fréquence cachée 106,6 MHz en morse), histoire complète, 12 secrets fonctionnels, finale (le Veilleur se lève derrière l'île, aveu de Pip, fiche n° 41, lettre).
 
+- Phase 7 : mode téléphone peaufiné (gestes, Konami tactile, retour), accessibilité (rôles ARIA, tailles de police, navigation clavier), éclairage nocturne, Lighthouse mobile : performance 96, accessibilité 95, bonnes pratiques 96 ; bundle initial ≈ 113 Ko gzip (JS + CSS).
+
 ## Reste à faire
-- Phases 7 et 8.
+- Phase 8 : Making-of, README, vérification finale.
 
 ## Problèmes connus
 - Les applis non terminées sont masquées (`READY` dans `src/os/apps.tsx`).

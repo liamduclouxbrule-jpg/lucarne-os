@@ -33,7 +33,7 @@ export function VeluneWidget({ compact = false }: { compact?: boolean }) {
   const fmtH = (h: number) => `${Math.floor(h)}h${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
   const dayKey = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
   const species = useMemo(() => {
-    const active = CREATURES.filter((c) => (phase === 'night' ? c.activity !== 'diurne' : c.activity !== 'nocturne'));
+    const active = CREATURES.filter((c) => (phase === 'night' ? c.activity === 'nocturne' : phase === 'day' ? c.activity === 'diurne' : c.activity === 'crépusculaire'));
     let h = 0;
     for (const ch of dayKey) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return active[h % active.length];
@@ -63,7 +63,7 @@ export function VeluneWidget({ compact = false }: { compact?: boolean }) {
           )}
         </div>
       </div>
-      <button className="vw-species" onClick={() => openApp('bestiary', { creature: species.id })} aria-label={`Espèce du jour : ${species.name}`}>
+      <button className="vw-species" onClick={() => openApp('bestiary', { creature: species.id })}>
         <span className="vw-species-art" dangerouslySetInnerHTML={{ __html: svg }} />
         <span className="vw-species-txt">
           <span className="vw-kicker">Espèce du jour</span>

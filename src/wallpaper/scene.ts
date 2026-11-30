@@ -264,7 +264,7 @@ export class IslandScene {
     return { date, alt, nf, df, weather, moon: moonPhase(date), skyTop, skyBot, sun, moonPos };
   }
 
-  private lit(c: RGB, extraNight = 0.8): RGB {
+  private lit(c: RGB, extraNight = 0.68): RGB {
     const e = this.env;
     let out = mix(c, NIGHT_TINT, e.nf * extraNight);
     out = mix(out, DUSK_TINT, e.df * 0.16);
