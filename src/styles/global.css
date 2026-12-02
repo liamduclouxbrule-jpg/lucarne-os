@@ -284,6 +284,10 @@ button.chip:hover {
   top: 46%;
   padding: 6px 6px 6px 12px;
 }
+.wp-along {
+  display: flex;
+  gap: 4px;
+}
 .wp-place-name {
   display: flex;
   flex-direction: column;

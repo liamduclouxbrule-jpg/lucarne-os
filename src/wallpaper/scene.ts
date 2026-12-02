@@ -20,7 +20,12 @@ export interface SceneOptions {
   side: Side;
   /** Lieu où l'on a accosté (vue rapprochée), ou null au large. */
   place: PlaceId | null;
+  /** Créatures déjà découvertes (les autres portent une petite bulle « ? »). */
+  discovered?: string[];
 }
+
+/** Lieux où l'on peut longer la berge en bateau (entre deux bouées). */
+export const ALONG_SHORE: PlaceId[] = ['station', 'ponton', 'phare'];
 export interface SceneCallbacks {
   onCreatureClick?: (id: string) => void;
   onRareSeen?: () => void;
@@ -222,7 +227,7 @@ interface Particle {
   vy: number;
   life: number;
   max: number;
-  kind: 'smoke' | 'leaf' | 'fly' | 'mote' | 'splash' | 'spark' | 'dust' | 'ripple' | 'ismoke' | 'wake' | 'spray' | 'drip';
+  kind: 'smoke' | 'leaf' | 'fly' | 'mote' | 'splash' | 'spark' | 'dust' | 'ripple' | 'ismoke' | 'wake' | 'wake2' | 'spray' | 'drip';
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -270,6 +275,15 @@ export class IslandScene {
   private hoverId: PlaceId | null = null;
   private splashSpots: number[] = [];
   private drips: { x: number; y: number }[] = [];
+  /** Berge plus large que l'écran : marge de chaque côté, position de la caméra, du bateau. */
+  private ext = 0;
+  private fgW = 0;
+  private camX = 0;
+  private boatX = 0;
+  private boatTarget = 0;
+  private boatDir = 1;
+  private limits: [number, number] = [0, 0];
+  private groundFull: number[] = [];
   private clouds: { c: HTMLCanvasElement; x: number; y: number; v: number }[] = [];
   private stars: { x: number; y: number; b: number; big: boolean; tw: number }[] = [];
   private inst: Inst[] = [];
@@ -460,6 +474,7 @@ export class IslandScene {
       this.startSail(pt.id);
       return true;
     }
+    const sailTo = this.canSail() && ly > this.wY + 2 ? clamp(lx - this.off.fg + this.ext, this.limits[0], this.limits[1]) : null;
     const list = this.rare ? [this.rare, ...this.inst] : this.inst;
     for (let i = list.length - 1; i >= 0; i--) {
       const k = list[i];
@@ -472,6 +487,10 @@ export class IslandScene {
         this.spark(k.x + 16, k.y + 10, k.c.zone === 'land');
         return true;
       }
+    }
+    if (sailTo !== null) {
+      this.boatTarget = sailTo;
+      return true;
     }
     return false;
   }
@@ -980,76 +999,9 @@ export class IslandScene {
   private buildStation(f: Ctx, r: Rng) {
     const p = this.pal;
     const W = this.LW + 2 * M;
-    const { gY, wY } = this;
+    const { wY } = this;
     const phone = this.opts.layout === 'phone';
-    const gn = makeNoise2D(4242);
-    const ground: number[] = [];
-    for (let x = 0; x < W; x++) ground.push(gY + Math.round((fbm(gn, x * 0.04, 0.5, 3) - 0.5) * 3));
-    for (let x = 0; x < W; x++) {
-      const soil = ground[x] + 4 + Math.round(fbm(gn, x * 0.08, 4.4, 2) * 4);
-      for (let y = ground[x]; y < wY; y++) {
-        let c: RGB;
-        if (y < soil) {
-          const t = (y - ground[x]) / (soil - ground[x]);
-          c = t + dith(x, y) * 0.35 > 0.55 ? p.dirtDark : p.dirt;
-          if (y === soil - 1) c = mix(p.dirtDark, hex('#05070c'), 0.3);
-        } else {
-          // sable fin, plus sombre et mouillé près de l'eau, ombre portée du talus
-          const g = h2(x, y, 3);
-          const wet = (y - soil) / (wY - soil);
-          c = g > 0.9 ? p.sandLight : g < 0.08 ? mix(p.sand, p.sandDark, 0.7) : p.sand;
-          if (y - soil < 2) c = mix(c, p.sandDark, 0.55);
-          if (wet + dith(x, y) * 0.2 > 0.72) c = mix(c, p.sandDark, 0.75);
-          if (wet > 0.9) c = mix(p.sandDark, p.seaDeep, 0.3);
-        }
-        f.fillStyle = css(c);
-        f.fillRect(x, y, 1, 1);
-      }
-      if (h2(x, 7, 7) < 0.02) {
-        f.fillStyle = css(mix(hex('#f4e8e0'), p.sandDark, p.darken));
-        f.fillRect(x, soil + 3 + Math.floor(h2(x, 8, 8) * (wY - soil - 6)), 2, 1);
-      }
-    }
-    for (let k2 = 0; k2 < W / 40; k2++) {
-      const sx = Math.floor(r() * W);
-      const sy = ground[sx] + 2 + Math.floor(r() * 3);
-      const sw = 2 + Math.floor(r() * 3);
-      f.fillStyle = css(p.stoneDark);
-      f.fillRect(sx, sy + 1, sw, 1);
-      f.fillStyle = css(p.stone);
-      f.fillRect(sx, sy, sw, 1);
-      f.fillStyle = css(p.stoneLight);
-      f.fillRect(sx, sy, 1, 1);
-    }
-    f.fillStyle = css(mix(p.woodDark, p.dirtDark, 0.4));
-    for (let k2 = 0; k2 < W / 40; k2++) {
-      let x = Math.floor(r() * W);
-      let y = gY + 2;
-      for (let j = 0; j < 8; j++) {
-        f.fillRect(x, y, 1, 1);
-        x += r() < 0.5 ? 1 : -1;
-        y += r() < 0.7 ? 1 : 0;
-      }
-    }
-    for (let x = 0; x < W; x++) {
-      const gy = ground[x];
-      f.fillStyle = css(p.grassDark);
-      f.fillRect(x, gy, 1, 2);
-      f.fillStyle = css(p.grass);
-      f.fillRect(x, gy - 1, 1, 1);
-      const blade = fbm(gn, x * 0.35, 3.3, 2);
-      if (blade > 0.5) {
-        const h = blade > 0.62 ? 3 : 2;
-        for (let j = 1; j <= h; j++) {
-          f.fillStyle = css(j === h ? p.grassLight : p.grass);
-          f.fillRect(x, gy - 1 - j, 1, 1);
-        }
-      }
-      if (r() < 0.04) {
-        f.fillStyle = css(mix(hex(FLOWERS[Math.floor(r() * FLOWERS.length)]), hex('#0a1020'), p.darken * 0.8));
-        f.fillRect(x, gy - 3, 1, 1);
-      }
-    }
+    const ground = this.groundStrip(f, 'grass', r);
     const X = (fx: number) => Math.round(M + fx * this.LW);
     const G = (x: number) => ground[Math.max(0, Math.min(W - 1, x))];
     const L = phone
@@ -1631,8 +1583,17 @@ export class IslandScene {
 
   /** Sol d'un lieu vu de près : herbe et terre, sable, ou roche. Renvoie la hauteur du sol par colonne. */
   private groundStrip(f: Ctx, kind: 'grass' | 'sand' | 'rock', r: Rng): number[] {
+    f.save();
+    f.setTransform(1, 0, 0, 1, 0, 0);
+    const ground = this.groundStripFull(f, kind, r);
+    f.restore();
+    this.groundFull = ground;
+    return ground.slice(this.ext);
+  }
+
+  private groundStripFull(f: Ctx, kind: 'grass' | 'sand' | 'rock', r: Rng): number[] {
     const p = this.pal;
-    const W = this.LW + 2 * M;
+    const W = this.fgW || this.LW + 2 * M;
     const { gY, wY } = this;
     const gn = makeNoise2D(4242 + kind.length);
     const ground: number[] = [];
@@ -1746,10 +1707,14 @@ export class IslandScene {
   /** Construit le premier plan d'un lieu vu de près. */
   private buildPlace(id: PlaceId, r: Rng): HTMLCanvasElement {
     const W = this.LW + 2 * M;
+    const along = ALONG_SHORE.includes(id);
+    this.ext = along ? Math.round(this.LW * (this.opts.layout === 'phone' ? 1.2 : 0.9)) : 0;
+    this.fgW = W + 2 * this.ext;
     const fg = document.createElement('canvas');
-    fg.width = W;
+    fg.width = this.fgW;
     fg.height = this.LH;
     const f = fg.getContext('2d')!;
+    f.translate(this.ext, 0);
     this.props.lanterns = [];
     this.props.cabin = { x: 0, y: 0, w: 0, h: 0 };
     this.props.chimney = { x: -999, y: 0 };
@@ -1765,7 +1730,109 @@ export class IslandScene {
     else if (id === 'ponton') this.buildPonton(f, r);
     else if (id === 'menhirs') this.buildMenhirs(f, r);
     else this.buildGrotte(f, r);
+    f.setTransform(1, 0, 0, 1, 0, 0);
+    if (along) this.decorateBanks(f, id, r);
+    this.boatX = this.closeBoat.x + this.ext;
+    this.boatTarget = this.boatX;
+    this.camX = this.ext;
+    this.limits = along ? [70, this.fgW - 70] : [this.boatX, this.boatX];
     return fg;
+  }
+
+  /** Les berges de part et d'autre du lieu, jusqu'aux pointes rocheuses qui ferment la baie. */
+  private decorateBanks(f: Ctx, id: PlaceId, r: Rng) {
+    const p = this.pal;
+    const g = this.groundFull;
+    const G = (x: number) => g[Math.max(0, Math.min(g.length - 1, x))];
+    const W = this.LW + 2 * M;
+    const segs: [number, number][] = [
+      [40, this.ext - 10],
+      [this.ext + W + 10, this.fgW - 40],
+    ];
+    const N = (h: string) => css(this.nightCol(h));
+    for (const [a, b] of segs) {
+      const span = b - a;
+      if (id === 'station') {
+        for (let i = 0; i < 2; i++) {
+          const x = Math.round(a + span * (0.25 + i * 0.45) + (r() - 0.5) * 20);
+          this.castShadow(f, x - 4, 8, 60, G);
+          this.drawTree(f, x, G(x), 0.75 + r() * 0.35, r);
+        }
+        for (let i = 0; i < span / 22; i++) {
+          const x = Math.round(a + r() * span);
+          this.drawBush(f, x, G(x), r);
+        }
+        // banc de bois tourné vers la mer
+        const bx = Math.round(a + span * 0.55);
+        f.fillStyle = N('#7c5838');
+        f.fillRect(bx, G(bx) - 6, 14, 2);
+        f.fillRect(bx, G(bx) - 10, 14, 2);
+        f.fillStyle = N('#553a26');
+        f.fillRect(bx + 1, G(bx) - 4, 1, 4);
+        f.fillRect(bx + 12, G(bx) - 4, 1, 4);
+        f.fillRect(bx + 1, G(bx) - 10, 1, 4);
+        f.fillRect(bx + 12, G(bx) - 10, 1, 4);
+      } else if (id === 'ponton') {
+        for (let i = 0; i < span / 60; i++) {
+          // bois flotté
+          const x = Math.round(a + r() * span);
+          const len = 12 + Math.floor(r() * 16);
+          for (let j = 0; j < len; j++) {
+            f.fillStyle = N(j % 5 === 0 ? '#8a7a64' : '#b8a88c');
+            f.fillRect(x + j, G(x + j) + 2 + Math.round(Math.sin(j * 0.3)), 1, 2);
+          }
+        }
+        for (let i = 0; i < 2; i++) {
+          // casiers à crabes empilés
+          const x = Math.round(a + span * (0.3 + i * 0.4));
+          for (let k = 0; k < 2; k++) {
+            f.fillStyle = N('#5a4a3a');
+            f.fillRect(x + k * 3, G(x) - 6 - k * 5, 9, 5);
+            f.fillStyle = N('#a89a80');
+            for (let q = 1; q < 9; q += 2) f.fillRect(x + k * 3 + q, G(x) - 5 - k * 5, 1, 3);
+          }
+        }
+        // ganivelle (barrière de dune)
+        const fx0 = Math.round(a + span * 0.1);
+        for (let x = fx0; x < fx0 + 50; x++) if (x % 3 === 0) {
+          f.fillStyle = N('#9a8060');
+          f.fillRect(x, G(x) - 7, 1, 7);
+        }
+      } else {
+        for (let i = 0; i < span / 40; i++) {
+          const x = Math.round(a + r() * span);
+          this.drawBoulder(f, x, this.wY - (r() < 0.5 ? 0 : 3), 5 + Math.floor(r() * 9), 4 + Math.floor(r() * 7));
+        }
+      }
+    }
+    // pointes rocheuses qui ferment la baie à gauche et à droite
+    const LX = -this.ls * 0.62;
+    for (const side of [-1, 1]) {
+      const w = 60;
+      for (let i = 0; i < w; i++) {
+        const x = side < 0 ? i : this.fgW - 1 - i;
+        const u = i / w;
+        const h = Math.round(80 * Math.pow(1 - u, 0.8) * (0.85 + 0.3 * h2(x, 1, 3)));
+        for (let y = G(x) - h; y < this.wY; y++) {
+          const depth = (y - (G(x) - h)) / Math.max(1, this.wY - G(x) + h);
+          let c = this.rockCol(x + 3000, y, -side * (0.5 + u), -0.4 - (1 - depth) * 0.4, LX, -0.78, this.tint);
+          if (y - (G(x) - h) < 2) c = mix(c, p.grass, 0.6);
+          if (depth > 0.8) c = mix(c, p.seaDeep, 0.4);
+          f.fillStyle = css(c);
+          f.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+    this.splashSpots.push(30 - this.ext, this.fgW - 30 - this.ext);
+  }
+
+  /** Longer la berge : le bateau glisse vers la gauche ou la droite (dans les limites de la baie). */
+  nudge(dir: -1 | 1) {
+    if (!this.canSail()) return;
+    this.boatTarget = clamp(this.boatX + dir * this.LW * 0.55, this.limits[0], this.limits[1]);
+  }
+  canSail() {
+    return !!this.opts.place && ALONG_SHORE.includes(this.opts.place) && this.ext > 0;
   }
 
   private buildPhare(f: Ctx, r: Rng) {
@@ -2339,9 +2406,9 @@ export class IslandScene {
     const W = this.LW + 2 * M;
     const k: Inst = { c, x: 0, y: 0, baseY: 0, vx: 0, dir: r() < 0.5 ? 1 : -1, t: r() * 5, frame: 0, state: 'move', timer: r() * 4, minX: 0, maxX: W - 32, alpha: 0, visible: true, seed: r() * 100, hopY: 0, look: 0, lastStep: -1 };
     if (c.zone === 'land') {
-      k.minX = 0;
-      k.maxX = this.LW - 32;
-      k.x = r() * k.maxX;
+      k.minX = this.opts.place ? -this.ext + 70 : 0;
+      k.maxX = this.LW - 32 + (this.opts.place ? this.ext - 70 : 0);
+      k.x = this.ext ? r() * (this.LW - 32) : k.minX + r() * (k.maxX - k.minX);
       k.vx = (c.kind === 'crawler' ? 3 : 7) + r() * 6;
       k.y = this.gY - 30;
     } else if (c.zone === 'air') {
@@ -2485,6 +2552,7 @@ export class IslandScene {
       b.drawImage(sp, 0, 0);
     } else b.drawImage(sp, x, k.y);
     b.restore();
+    if (this.isNew(k.c.id)) this.drawNewMark(x, k.y + this.spriteTop(k.c), x + 16);
     const glow = creatureSprite(k.c).glow;
     if (glow && this.nf > 0.3) {
       b.save();
@@ -2495,6 +2563,63 @@ export class IslandScene {
       b.fillStyle = g;
       b.fillRect(x, k.y, 32, 30);
       b.restore();
+    }
+  }
+
+  private isNew(id: string) {
+    return !!this.opts.discovered && !this.opts.discovered.includes(id);
+  }
+
+  private tops = new Map<string, number>();
+  /** Première ligne non vide du sprite (pour poser la bulle juste au-dessus de la tête). */
+  private spriteTop(c: Creature) {
+    let t = this.tops.get(c.id);
+    if (t === undefined) {
+      const g = creatureSprite(c).frames[0];
+      t = 0;
+      while (t < 31 && !g.subarray(t * 32, t * 32 + 32).some((v) => v)) t++;
+      this.tops.set(c.id, t);
+    }
+    return t;
+  }
+
+  /** Bulle « ? » dorée et scintillements au-dessus d'une créature encore inconnue. */
+  private drawNewMark(x: number, top: number, cx: number) {
+    const b = this.b;
+    const bob = Math.round(Math.sin(this.t * 3 + x) * 1);
+    const bx = cx - 4;
+    const by = top - 13 + bob;
+    b.fillStyle = 'rgba(20,16,30,0.85)';
+    b.fillRect(bx + 1, by, 7, 1);
+    b.fillRect(bx, by + 1, 9, 7);
+    b.fillRect(bx + 1, by + 8, 7, 1);
+    b.fillRect(bx + 3, by + 9, 3, 1);
+    b.fillRect(bx + 4, by + 10, 1, 1);
+    b.fillStyle = '#ffd25a';
+    b.fillRect(bx + 1, by + 1, 7, 7);
+    b.fillRect(bx + 4, by + 8, 1, 1);
+    b.fillStyle = '#fff2b8';
+    b.fillRect(bx + 1, by + 1, 7, 1);
+    b.fillStyle = '#3a2410';
+    // « ? » en pixels
+    b.fillRect(bx + 3, by + 2, 3, 1);
+    b.fillRect(bx + 6, by + 3, 1, 1);
+    b.fillRect(bx + 5, by + 4, 1, 1);
+    b.fillRect(bx + 4, by + 5, 1, 1);
+    b.fillRect(bx + 4, by + 7, 1, 1);
+    // scintillements autour
+    for (let i = 0; i < 3; i++) {
+      const ph = (this.t * 1.3 + i / 3 + x * 0.01) % 1;
+      if (ph > 0.5) continue;
+      const a = Math.sin(ph * Math.PI * 2);
+      const sx = Math.round(cx + Math.cos(i * 2.1 + x) * 14);
+      const sy = Math.round(top + 6 + Math.sin(i * 2.1 + x) * 8);
+      b.fillStyle = `rgba(255,226,140,${a})`;
+      b.fillRect(sx, sy, 1, 1);
+      if (a > 0.6) {
+        b.fillRect(sx - 1, sy, 3, 1);
+        b.fillRect(sx, sy - 1, 1, 3);
+      }
     }
   }
 
@@ -2519,7 +2644,18 @@ export class IslandScene {
     const e = Math.min(1, dt * 2);
     this.par.x += (this.target.x - this.par.x) * e;
     const px = this.opts.reducedMotion ? 0 : this.par.x;
-    this.off = { sky: Math.round(-M - px * 2), isl: Math.round(-M - px * 4), fg: Math.round(-M - px * 8) };
+    // le bateau glisse le long de la berge, la caméra le suit
+    if (this.opts.place && this.ext) {
+      const d = this.boatTarget - this.boatX;
+      if (Math.abs(d) > 0.5) {
+        this.boatDir = d > 0 ? 1 : -1;
+        this.boatX += Math.sign(d) * Math.min(Math.abs(d), (this.opts.reducedMotion ? 160 : 42) * Math.max(dt, 0) * (0.35 + Math.min(1, Math.abs(d) / 40)));
+        if (this.rng() < 0.6) this.parts.push({ x: this.boatX - this.ext - this.boatDir * 10 + (this.rng() - 0.5) * 3, y: this.closeBoat.y + 1, vx: -this.boatDir * 3, vy: 0, life: 0, max: 1.2, kind: 'wake2' });
+      }
+      const camT = clamp(this.boatX - M - this.LW * 0.42, 0, 2 * this.ext);
+      this.camX += (camT - this.camX) * Math.min(1, dt * 2.2);
+    }
+    this.off = { sky: Math.round(-M - px * 2), isl: Math.round(-M - px * 4), fg: Math.round(-M - px * 8 + this.ext - this.camX) };
 
     b.drawImage(this.skyL, this.off.sky, 0);
     const starA = clamp((this.nf - 0.35) * 1.8) * (1 - this.weather.cloud * 0.8);
@@ -2570,9 +2706,9 @@ export class IslandScene {
     if (close) {
       const ft = this.itC.getContext('2d')!;
       ft.clearRect(0, 0, this.itC.width, this.itC.height);
-      ft.drawImage(this.fgL!, 0, 0);
+      ft.drawImage(this.fgL!, -Math.round(this.camX), 0);
       this.cloudShadows(ft, this.gY - 6, 14, 0);
-      b.drawImage(this.itC, this.off.fg, 0);
+      b.drawImage(this.itC, this.off.fg - this.ext + Math.round(this.camX), 0);
       this.drawShoreWaves();
       if (this.props.flag.x) this.drawFlag();
       for (const k of this.inst) if (k.c.zone === 'land') this.drawInst(k, this.off.fg + M);
@@ -2591,7 +2727,8 @@ export class IslandScene {
     this.drawLights();
     if (close) {
       this.drawReflection();
-      this.drawSailboat(b, this.closeBoat.x + this.off.fg, this.closeBoat.y, this.opts.layout === 'phone' ? 0.6 : 0.8, 1, t);
+      this.drawSailboat(b, this.boatX - this.ext + this.off.fg, this.closeBoat.y, this.opts.layout === 'phone' ? 0.6 : 0.8, this.boatDir, t);
+      if (this.ext) this.drawBuoys();
     }
     this.drawWaterLights();
     this.drawGrade();
@@ -2743,6 +2880,17 @@ export class IslandScene {
       }
       c.drawImage(sp, 0, 0, 32, 32, 0, 0, S, S);
       c.restore();
+      if (this.isNew(tc.c.id)) {
+        // de loin : une étincelle dorée qui clignote au-dessus de la créature inconnue
+        const on = Math.floor(tc.t * 2.5) % 2 === 0;
+        c.fillStyle = on ? '#ffd25a' : 'rgba(255,210,90,0.5)';
+        c.fillRect(xi + 5, g - S - 3, 1, 2);
+        c.fillRect(xi + 5, g - S, 1, 1);
+        if (on) {
+          c.fillStyle = 'rgba(255,240,180,0.7)';
+          c.fillRect(xi + 4, g - S - 2, 3, 1);
+        }
+      }
     }
     c.restore();
   }
@@ -2823,6 +2971,26 @@ export class IslandScene {
     for (const x of this.splashSpots)
       if (r() < dt * 1.2) for (let i = 0; i < 10; i++) this.parts.push({ x: x + (r() - 0.5) * 10, y: this.wY - 3, vx: (r() - 0.5) * 18, vy: -14 - r() * 22, life: 0, max: 0.9, kind: 'spray' });
     for (const d of this.drips) if (r() < dt * 0.5) this.parts.push({ x: d.x, y: d.y, vx: 0, vy: 2, life: 0, max: 1.2, kind: 'drip' });
+  }
+
+  /** Bouées rouges et blanches qui marquent les limites de la baie. */
+  private drawBuoys() {
+    const b = this.b;
+    for (const lim of this.limits) {
+      const x = Math.round(lim - this.ext + this.off.fg + (lim < this.fgW / 2 ? -22 : 22));
+      const y = Math.round(this.closeBoat.y - 2 + Math.sin(this.t * 1.7 + lim) * 1.2);
+      for (let j = 0; j < 9; j++) {
+        const w = j < 2 ? 1 : j < 4 ? 3 : 5;
+        b.fillStyle = css(this.nightCol(j === 8 ? '#2a2a30' : Math.floor(j / 2) % 2 ? '#f2ede2' : '#d23a2a'));
+        b.fillRect(x - Math.floor(w / 2), y - 9 + j, w, 1);
+      }
+      b.fillStyle = css(this.pal.seaLight, 0.6);
+      b.fillRect(x - 4, y, 9, 1);
+      if (this.nf > 0.4 && Math.floor(this.t * 1.5 + lim) % 2 === 0) {
+        b.fillStyle = '#ff6a4a';
+        b.fillRect(x, y - 10, 1, 1);
+      }
+    }
   }
 
   private drawTransition(dt: number) {
@@ -3074,7 +3242,7 @@ export class IslandScene {
     const kind = night ? 'fly' : 'mote';
     const want = night ? 26 : this.nf < 0.3 ? 14 : 8;
     if (this.opts.place && this.parts.filter((q) => q.kind === kind).length < want && r() < 0.3)
-      this.parts.push({ x: M + r() * this.LW, y: this.gY - 4 - r() * (night ? 30 : 50), vx: (r() - 0.5) * 6, vy: (r() - 0.5) * 3, life: 0, max: 6 + r() * 6, kind });
+      this.parts.push({ x: M + this.camX - this.ext + r() * this.LW, y: this.gY - 4 - r() * (night ? 30 : 50), vx: (r() - 0.5) * 6, vy: (r() - 0.5) * 3, life: 0, max: 6 + r() * 6, kind });
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const q = this.parts[i];
       q.life += dt;
@@ -3110,7 +3278,7 @@ export class IslandScene {
         b.fillRect(x, y, 1, 1);
         b.fillStyle = `rgba(255,210,90,${a * 0.25})`;
         b.fillRect(x - 1, y - 1, 3, 3);
-      } else if (q.kind === 'wake') {
+      } else if (q.kind === 'wake' || q.kind === 'wake2') {
         b.fillStyle = css(mix(this.pal.seaLight, this.pal.cloud, 0.5), 0.7 * (1 - u));
         b.fillRect(x, y, 1 + (u < 0.3 ? 1 : 0), 1);
         b.fillRect(x, y + Math.round(u * 3), 1, 1);

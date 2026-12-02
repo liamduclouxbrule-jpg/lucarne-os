@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { IslandScene } from '../wallpaper/scene';
+import { ALONG_SHORE, IslandScene } from '../wallpaper/scene';
 import { useOS, useUI } from './store';
 import { usePrefersReducedMotion } from './hooks';
 import { openApp } from './apps';
@@ -21,6 +21,7 @@ export function Wallpaper({ layout }: { layout: 'desktop' | 'phone' }) {
   const aurora = useOS((s) => s.progress.aurora);
   const side = useOS((s) => s.progress.side ?? 'sud') as Side;
   const placeId = useOS((s) => s.progress.place ?? null) as PlaceId | null;
+  const discovered = useOS((s) => s.progress.discovered);
   const finale = useUI((s) => s.finale);
   const finaleActive = useUI((s) => s.finaleActive);
   const finaleDone = useOS((s) => s.progress.finale);
@@ -33,7 +34,7 @@ export function Wallpaper({ layout }: { layout: 'desktop' | 'phone' }) {
     const st = useOS.getState().progress;
     const scene = new IslandScene(
       canvas,
-      { layout, reducedMotion: reduced, aurora, veilleur: 0, forceNight: false, side: (st.side ?? 'sud') as Side, place: (st.place ?? null) as PlaceId | null },
+      { layout, reducedMotion: reduced, aurora, veilleur: 0, forceNight: false, side: (st.side ?? 'sud') as Side, place: (st.place ?? null) as PlaceId | null, discovered: st.discovered },
       {
         onCreatureClick: (id) => {
           const fresh = discoverCreatures([id], 'île');
@@ -77,6 +78,26 @@ export function Wallpaper({ layout }: { layout: 'desktop' | 'phone' }) {
     setHover(null);
   }, [side, placeId]);
 
+  useEffect(() => {
+    sceneRef.current?.setOptions({ discovered });
+  }, [discovered]);
+
+  const along = !!placeId && ALONG_SHORE.includes(placeId);
+  // flèches du clavier : longer la berge (seulement quand aucune fenêtre n'a le focus)
+  useEffect(() => {
+    if (!along) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const t = e.target as HTMLElement | null;
+      if (t && t !== document.body && !t.closest('.wp-place')) return;
+      e.preventDefault();
+      sceneRef.current?.nudge(e.key === 'ArrowLeft' ? -1 : 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [along]);
+
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const hit = sceneRef.current?.click(e.clientX - r.left, e.clientY - r.top);
@@ -117,6 +138,16 @@ export function Wallpaper({ layout }: { layout: 'desktop' | 'phone' }) {
             <span className="wp-place-kicker">{SIDE_NAMES[place.side]}</span>
             <strong>{place.name}</strong>
           </div>
+          {along && (
+            <span className="wp-along" role="group" aria-label="Longer la berge">
+              <button className="btn btn-sm btn-icon" onClick={() => sceneRef.current?.nudge(-1)} aria-label="Longer la berge vers la gauche" title="Longer la berge (←)">
+                ◀
+              </button>
+              <button className="btn btn-sm btn-icon" onClick={() => sceneRef.current?.nudge(1)} aria-label="Longer la berge vers la droite" title="Longer la berge (→)">
+                ▶
+              </button>
+            </span>
+          )}
           <button className="btn btn-sm" onClick={leave}>
             Reprendre la mer
           </button>

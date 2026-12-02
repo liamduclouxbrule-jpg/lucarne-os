@@ -2,6 +2,8 @@
 
 Un faux système d’exploitation dans le navigateur, qui cache un monde : le bureau d’**Iris Morel**, naturaliste de l’archipel imaginaire de **Velune**. Iris n’est pas là ; son assistant **Mochi** vous invite à fouiller ses mails, ses carnets et ses fichiers… jusqu’au mystère du **Veilleur**.
 
+**En ligne : https://lucarne-os-five.vercel.app**
+
 - **Couche 0** — démarrage en 2,3 s, fond d’écran vivant (île procédurale, jour/nuit et lune réels, météo, créatures).
 - **Couche 1** — vraies fenêtres (déplacer, redimensionner, ancrer, Alt+J), barre des tâches, lanceur, mode téléphone.
 - **Couche 2** — un moteur d’échecs écrit à la main, un chatbot qui joue un personnage, une histoire en mails et en notes.
