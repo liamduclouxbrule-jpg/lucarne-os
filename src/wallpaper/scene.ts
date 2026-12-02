@@ -1,6 +1,5 @@
 import { CREATURES, RARE_NIGHT_ID, type Creature } from '../world/creatures';
 import { creatureSprite, spriteCanvas, veilleurSprite } from '../world/sprite';
-import { biomeAt, profile, SEA_LEVEL, type Biome } from '../world/island';
 import { clamp, mulberry32, makeNoise2D, fbm, type Rng } from '../world/rng';
 import { isDeepNight, moonPhase, now, sunAltitude, sunTimes, weatherAt, type Weather } from '../os/time';
 import { css, hex, mix, type RGB } from './color';
@@ -26,6 +25,7 @@ export interface SceneCallbacks {
 const KEYS = [
   'skyTop', 'skyMid', 'skyBot', 'far2', 'far1', 'hill', 'hillDark', 'hillLight', 'tree', 'treeDark', 'sea', 'seaDeep', 'seaLight',
   'grass', 'grassDark', 'grassLight', 'dirt', 'dirtDark', 'stone', 'stoneLight', 'stoneDark', 'wood', 'woodDark', 'roof', 'cloud', 'cloudShadow', 'leaf', 'leafDark', 'leafLight',
+  'sand', 'sandDark', 'sandLight',
 ] as const;
 type Key = (typeof KEYS)[number];
 type Pal = Record<Key, RGB> & { darken: number };
@@ -50,6 +50,44 @@ const PAL_STOPS: [number, string[], number][] = [
   STOP(50, 0, `#4a86c4 #96c2e2 #e2ecea #a8bccc #8ea8bc #628662 #46644c #aac27e #2e5e40 #1e4230 #4a8ea6 #2e6e88 #dcf0f0
     #62903c #406e2e #b0c866 #6e5038 #4e3828 #8e8a84 #bab6aa #5c5852 #7c5838 #563b27 #8e4c3c #fafcf8 #c2d0dc #407e40 #2a5e32 #90c656`),
 ];
+
+const SAND = [
+  '#3a3c4c #25262f #4e5062',
+  '#6c6074 #4a3e54 #8c7c8e',
+  '#c8947a #8c5e52 #eab494',
+  '#e2c28e #b08c60 #f6deb0',
+  '#d9caa2 #ad9c76 #eee4c4',
+  '#ddd0a8 #b2a27c #f2eaca',
+];
+PAL_STOPS.forEach((st, i) => st[1].push(...SAND[i].split(' ')));
+
+/** Hachage entier → [0, 1). */
+function h2(x: number, y: number, s: number) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+/** Bruit cellulaire (Worley) : sert à découper la roche en blocs et facettes. */
+function worley(x: number, y: number, cw: number, ch: number) {
+  const cx = Math.floor(x / cw);
+  const cy = Math.floor(y / ch);
+  let d1 = 9;
+  let d2 = 9;
+  let id = 0;
+  for (let gy = cy - 1; gy <= cy + 1; gy++)
+    for (let gx = cx - 1; gx <= cx + 1; gx++) {
+      const fx = (gx + 0.15 + 0.7 * h2(gx, gy, 1)) * cw;
+      const fy = (gy + 0.15 + 0.7 * h2(gx, gy, 2)) * ch;
+      const d = Math.hypot((x + 0.5 - fx) / cw, (y + 0.5 - fy) / ch);
+      if (d < d1) {
+        d2 = d1;
+        d1 = d;
+        id = gx * 7919 + gy * 104729;
+      } else if (d < d2) d2 = d;
+    }
+  return { d1, d2, id };
+}
+const mossNoise = makeNoise2D(5151);
 
 function paletteAt(alt: number, w: Weather): Pal {
   let i = 1;
@@ -128,6 +166,15 @@ export class IslandScene {
   private LW = 0;
   private LH = 0;
   private hY = 0;
+  /** Ligne d'eau au pied de l'île (plan moyen). */
+  private bY = 0;
+  /** Côté d'où vient la lumière : 1 = de la gauche, -1 = de la droite. */
+  private ls = 1;
+  private tint: RGB = [255, 240, 200];
+  private peak = { x: 0, y: 0 };
+  private shore = { x0: 0, x1: 0 };
+  private itC!: HTMLCanvasElement;
+  private vig!: HTMLCanvasElement;
   private gY = 0;
   private wY = 0;
   private buf!: HTMLCanvasElement;
@@ -204,9 +251,10 @@ export class IslandScene {
     this.S = phone ? 3 : Math.max(2, Math.min(4, Math.round(this.W / 470)));
     this.LW = Math.ceil(this.W / this.S);
     this.LH = Math.ceil(this.H / this.S);
-    this.hY = Math.round(this.LH * (phone ? 0.4 : 0.5));
-    this.gY = Math.round(this.LH * (phone ? 0.6 : 0.7));
-    this.wY = this.gY + Math.round(this.LH * (phone ? 0.05 : 0.055));
+    this.hY = Math.round(this.LH * (phone ? 0.37 : 0.44));
+    this.gY = Math.round(this.LH * (phone ? 0.6 : 0.72));
+    this.bY = this.hY + Math.round((this.gY - this.hY) * 0.34);
+    this.wY = this.gY + Math.round(this.LH * (phone ? 0.065 : 0.075));
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.round(this.W * this.dpr);
     this.canvas.height = Math.round(this.H * this.dpr);
@@ -214,6 +262,9 @@ export class IslandScene {
     this.buf.width = this.LW;
     this.buf.height = this.LH;
     this.b = this.buf.getContext('2d')!;
+    this.itC = document.createElement('canvas');
+    this.itC.width = this.LW + 2 * M;
+    this.itC.height = this.LH;
     this.buildStars();
     this.dirty = true;
     this.phaseKey = '';
@@ -289,6 +340,9 @@ export class IslandScene {
     const tn = h > set ? h - set : h + 24 - set;
     const fn = this.opts.forceNight && alt > -22 ? 0.42 : clamp(tn / nightLen);
     this.moonPos = { x: Math.round(W * (0.15 + 0.7 * fn)), y: Math.round(this.hY - Math.sin(Math.PI * fn) * this.hY * 0.72 + 4), vis: this.nf > 0.3 };
+    const src = this.sunPos.vis ? this.sunPos : this.moonPos;
+    this.ls = src.x < W / 2 ? 1 : -1;
+    this.tint = this.sunPos.vis ? mix(hex('#fff0c8'), hex('#ffa060'), clamp(1 - alt / 10)) : hex('#b8ccff');
   }
 
   private build() {
@@ -362,77 +416,155 @@ export class IslandScene {
     isl.width = W;
     isl.height = LH;
     const k = isl.getContext('2d')!;
+    const bY = this.bY;
     for (let y = hY; y < wY + 2; y++) {
-      const t = (y - hY) / (wY - hY);
+      const t = (y - hY) / (gY - hY);
       for (let x = 0; x < W; x++) {
-        const q = Math.floor(t * 5 + dith(x, y)) / 5;
+        const q = Math.floor(t * 6 + dith(x, y)) / 6;
         k.fillStyle = css(mix(mix(p.skyBot, p.sea, 0.55), p.seaDeep, Math.min(1, q)));
         k.fillRect(x, y, 1, 1);
       }
     }
-    const islW = Math.round(W * (phone ? 1.25 : 0.62));
-    const islX = Math.round(W * (phone ? 0.5 : 0.56) - islW / 2);
-    const islH = Math.round(LH * (phone ? 0.17 : 0.2));
-    const raw = profile(0.47, islW, 0.26, 0.82);
-    const peak = Math.max(...raw);
+    const ls = this.ls;
+    const LX = -ls * 0.62;
+    const LY = -0.78;
+    const tint = this.tint;
+    const islW = Math.round(W * (phone ? 1.45 : 0.98));
+    const islX = Math.round(W * (phone ? 0.55 : 0.5) - islW / 2);
+    const islH = Math.round(LH * (phone ? 0.22 : 0.3));
+    const bump = (u: number, c: number, w: number) => Math.exp(-(((u - c) / w) ** 2));
     const top: number[] = [];
-    const biomes: Biome[] = [];
+    const elev: number[] = [];
+    const sandPx: number[] = [];
     for (let i = 0; i < islW; i++) {
-      const tt = (raw[i] - SEA_LEVEL) / (peak - SEA_LEVEL);
-      const rough = (fbm(n, i * 0.09, 7.7, 3) - 0.5) * 7 * Math.min(1, tt * 3);
-      top.push(tt > 0 ? Math.round(hY - Math.pow(tt, 1.3) * islH * (0.82 + 0.25 * Math.sin(i / islW * Math.PI * 1.7 + 0.4)) - rough) : hY + 1);
-      biomes.push(biomeAt(0.26 + (0.56 * i) / islW, 0.47, raw[i]));
+      const u = i / (islW - 1);
+      let e = 0.92 * bump(u, 0.6, 0.15) + 0.5 * bump(u, 0.36, 0.15) + 0.4 * bump(u, 0.84, 0.065) + 0.2 * bump(u, 0.13, 0.09) + 0.12 * bump(u, 0.48, 0.3);
+      e *= clamp(Math.min(u / 0.07, (1 - u) / 0.035));
+      e += (fbm(n, u * 16, 3.3, 4) - 0.5) * 0.14 * clamp(e * 2.5);
+      e = Math.max(0, e);
+      elev.push(e);
+      top.push(e > 0.012 ? Math.round(bY - e * islH) : bY + 1);
+      const beach = clamp(1 - e * 3.2) * clamp((0.8 - u) * 8) * (0.55 + 0.45 * fbm(n, u * 9, 8.8, 2));
+      sandPx.push(e > 0.012 ? Math.round(beach * 6) : 0);
     }
+    const id = k.getImageData(0, 0, W, LH);
+    const D = id.data;
+    const put = (x: number, y: number, c: RGB) => {
+      if (x < 0 || x >= W || y < 0 || y >= LH) return;
+      const o = (y * W + x) * 4;
+      D[o] = c[0];
+      D[o + 1] = c[1];
+      D[o + 2] = c[2];
+      D[o + 3] = 255;
+    };
+    const hazeA = 0.1;
+    const rockAt = (x: number, y: number, i: number) => {
+      const u = i / (islW - 1);
+      const sl = (top[Math.min(islW - 1, i + 2)] - top[Math.max(0, i - 2)]) / 4;
+      const e = (bY - y) / islH;
+      return clamp((e - 0.6) * 3) + clamp((Math.abs(sl) - 0.95) * 1.4) + (u > 0.79 ? 0.85 : 0) + (fbm(n, x * 0.05, y * 0.09, 3) - 0.5) * 1.1;
+    };
     for (let i = 0; i < islW; i++) {
       const x = islX + i;
       const ty = top[i];
-      if (ty > hY) continue;
-      for (let y = ty; y <= hY; y++) {
-        const depth = (y - ty) / Math.max(1, hY - ty);
-        const tj = fbm(n, x * 0.07, y * 0.11, 2);
-        const bm = biomes[Math.max(0, Math.min(islW - 1, i + Math.round((tj - 0.5) * 40 + (dith(x, y) - 0.5) * 6)))];
-        let c = bm === 'roche' || bm === 'cime' ? mix(p.hill, p.stone, 0.35) : bm === 'lande' ? mix(p.hill, p.dirt, 0.18) : p.hill;
-        const slope = (top[Math.min(islW - 1, i + 3)] - top[Math.max(0, i - 3)]) / 6;
-        const lightSide = slope < -0.15 ? 1 : slope > 0.15 ? -1 : 0;
-        const tex = fbm(n, x * 0.12, y * 0.2, 3);
-        if (lightSide > 0 && depth < 0.5 && tex + dith(x, y) * 0.3 > 0.55) c = mix(c, p.hillLight, 0.55);
-        if (lightSide < 0 && tex + dith(x, y) * 0.3 > 0.45) c = mix(c, p.hillDark, 0.55);
-        if (depth + dith(x, y) * 0.25 > 0.7) c = mix(c, p.hillDark, 0.8);
-        if (y - ty < 1) c = mix(c, p.hillLight, 0.5);
-        k.fillStyle = css(c);
-        k.fillRect(x, y, 1, 1);
+      if (ty > bY || x < 0 || x >= W) continue;
+      const sl = (top[Math.min(islW - 1, i + 7)] - top[Math.max(0, i - 7)]) / 14;
+      for (let y = ty; y <= bY; y++) {
+        const depth = (y - ty) / Math.max(1, bY - ty);
+        const relief = (fbm(n, x * 0.06, y * 0.1 + 20, 3) - 0.5) * 1.6;
+        const nx = clamp(sl * 0.9 + relief, -1.2, 1.2) * (1 - depth * 0.4);
+        const ny = -1 + depth * 0.75;
+        const dot = (nx * LX + ny * LY) / Math.hypot(nx, ny);
+        let c: RGB;
+        if (bY - y < sandPx[i]) {
+          // sable fin : grains clairs et sombres, sable mouillé près de l'eau
+          const g = h2(x, y, 5);
+          c = bY - y <= 1 ? p.sandDark : g > 0.88 ? p.sandLight : g < 0.1 ? mix(p.sand, p.sandDark, 0.6) : p.sand;
+          if (dot > 0.45 && bY - y > 1 && dith(x, y) > 0.5) c = mix(c, p.sandLight, 0.5);
+        } else if (rockAt(x, y, i) > 0.55) {
+          c = this.rockCol(x, y, nx, ny, LX, LY, tint);
+        } else {
+          const tex = fbm(n, x * 0.12, y * 0.2, 3);
+          const v = dot * 0.85 + (tex - 0.5) * 0.7 + (dith(x, y) - 0.5) * 0.3 - depth * 0.25 - 0.25;
+          c = v > 0.62 ? mix(p.hillLight, tint, 0.18) : v > 0.22 ? p.hillLight : v > -0.15 ? p.hill : v > -0.5 ? mix(p.hill, p.hillDark, 0.55) : p.hillDark;
+          if (fbm(n, x * 0.04, y * 0.08 + 40, 2) > 0.6) c = mix(c, p.dirt, 0.18);
+          if (y === ty && dot > 0.1) c = mix(p.hillLight, tint, 0.4);
+          // transition avec le sable : herbe rase
+          if (sandPx[i] && bY - y === sandPx[i]) c = mix(c, p.sand, 0.4);
+        }
+        put(x, y, mix(c, p.skyBot, hazeA + (1 - depth) * 0.04));
       }
     }
-    for (let i = 2; i < islW - 2; i++) {
-      const dens = biomes[i] === 'foret' ? 0.75 : biomes[i] === 'prairie' || biomes[i] === 'lande' ? 0.16 : 0.03;
-      if (r() > dens || top[i] > hY - 2) continue;
-      const x = islX + i;
-      const h = 3 + Math.floor(r() * 4);
-      const y0 = top[i] + 1;
-      for (let j = 0; j < h; j++) {
-        const w = Math.max(0, Math.floor(((h - j) / h) * 2.2));
-        k.fillStyle = css(j < 1 ? p.treeDark : p.tree);
-        k.fillRect(x - w, y0 - j, w * 2 + 1, 1);
+    // aiguilles rocheuses au large du cap
+    const stacks = phone ? [] : [[0.955, 5, 15], [0.985, 4, 9], [0.925, 3, 6]];
+    for (const [fu, sw, sh] of stacks) {
+      const cx = Math.round(islX + fu * islW);
+      for (let dx = -sw; dx <= sw; dx++) {
+        const q = dx / sw;
+        const ht = Math.round(sh * (1 - q * q * 0.85) + (h2(cx + dx, 1, 9) - 0.5) * 2);
+        for (let y = bY - ht; y <= bY + 1; y++) {
+          const ny = -1 + (y - (bY - ht)) / ht * 0.8;
+          put(cx + dx, y, mix(this.rockCol(cx + dx, y, q, ny, LX, LY, tint), p.skyBot, hazeA));
+        }
       }
-      k.fillStyle = css(mix(p.tree, p.hillLight, 0.35));
-      k.fillRect(x - 1, y0 - h + 1, 1, 1);
     }
-    let li = islW - 3;
-    while (li > 0 && hY - top[li] < islH * 0.12) li--;
+    k.putImageData(id, 0, 0);
+    // forêt : arbres plantés à différentes profondeurs, dessinés du fond vers l'avant
+    const trees: { x: number; y: number; h: number; round: boolean }[] = [];
+    for (let j = 0; j < islW * 2.2; j++) {
+      const i = Math.floor(r() * islW);
+      const u = i / (islW - 1);
+      if (top[i] > bY - 4) continue;
+      const fm = bump(u, 0.3, 0.17) + 0.8 * bump(u, 0.69, 0.06) + 0.5 * bump(u, 0.12, 0.05) + (fbm(n, u * 11, 1.7, 2) - 0.5) * 1.2;
+      if (fm < 0.5) continue;
+      const span = bY - sandPx[i] - 3 - top[i];
+      const y = Math.round(top[i] + 1 + Math.pow(r(), 1.6) * span * 0.75);
+      if (rockAt(islX + i, y, i) > 0.4) continue;
+      trees.push({ x: islX + i, y, h: 4 + Math.floor(r() * 5), round: r() < 0.22 && u < 0.55 });
+    }
+    trees.sort((a, b2) => a.y - b2.y);
+    for (const t of trees) this.islandTree(k, t.x, t.y, t.h, t.round);
+    // phare et maison du gardien sur le cap
+    let li = Math.round(islW * 0.8);
+    for (let i = Math.round(islW * 0.8); i < Math.round(islW * 0.88); i++) if (top[i] < top[li]) li = i;
     const lx = islX + li;
     const ly = top[li] + 1;
-    const lh = phone ? 9 : 12;
+    const lh = phone ? 11 : 16;
     for (let j = 0; j < lh; j++) {
       const band = Math.floor(j / 3) % 2 === 0;
-      k.fillStyle = css(mix(hex(band ? '#f2ede2' : '#c8442c'), p.hillDark, this.nf * 0.6));
-      k.fillRect(lx - 1, ly - j, 3, 1);
+      const base = hex(band ? '#f2ede2' : '#c8442c');
+      const wdt = j < lh * 0.5 ? 2 : 1;
+      for (let dx = -wdt; dx <= wdt; dx++) {
+        const lit = dx * ls < 0 ? 0.12 : dx * ls > 0 ? -0.3 : 0;
+        k.fillStyle = css(mix(lit > 0 ? mix(base, tint, 0.3) : mix(base, hex('#1a1424'), -lit), p.hillDark, this.nf * 0.6));
+        k.fillRect(lx + dx, ly - j, 1, 1);
+      }
     }
     k.fillStyle = css(p.treeDark);
     k.fillRect(lx - 2, ly - lh - 1, 5, 1);
     k.fillRect(lx - 1, ly - lh - 4, 3, 1);
+    k.fillStyle = css(mix(hex('#ffe08a'), p.hillDark, 1 - this.nf));
+    k.fillRect(lx - 1, ly - lh - 3, 3, 2);
+    const hx = lx - 9 * ls;
+    const hy = top[li - 9 * ls] ?? ly;
+    for (let j = 0; j < 4; j++)
+      for (let dx = 0; dx < 6; dx++) {
+        k.fillStyle = css(mix(dx === (ls > 0 ? 5 : 0) ? hex('#b8b0a4') : hex('#ece4d6'), p.hillDark, this.nf * 0.6));
+        k.fillRect(hx - 3 + dx, hy - j, 1, 1);
+      }
+    for (let j = 0; j < 3; j++) {
+      k.fillStyle = css(mix(hex('#a04030'), p.hillDark, this.nf * 0.6));
+      k.fillRect(hx - 4 + j, hy - 4 - j, 8 - j * 2, 1);
+    }
+    if (this.nf > 0.4) {
+      k.fillStyle = '#ffd37a';
+      k.fillRect(hx, hy - 2, 1, 1);
+    }
     this.props.lighthouse = { x: lx, y: ly - lh - 2 };
-    k.fillStyle = css(mix(p.seaLight, p.sea, 0.3));
-    for (let i = 0; i < islW; i++) if (top[i] <= hY && (i + Math.floor(i / 7)) % 3 !== 0) k.fillRect(islX + i, hY + 1, 1, 1);
+    let pk = 0;
+    for (let i = 0; i < islW; i++) if (top[i] < top[pk]) pk = i;
+    this.peak = { x: islX + pk, y: top[pk] };
+    this.shore = { x0: Math.max(0, islX), x1: Math.min(W, islX + islW) };
     this.islL = isl;
 
     // ===== Premier plan : la rive, la station d'Iris ============================
@@ -444,20 +576,33 @@ export class IslandScene {
     const ground: number[] = [];
     for (let x = 0; x < W; x++) ground.push(gY + Math.round((fbm(gn, x * 0.04, 0.5, 3) - 0.5) * 3));
     for (let x = 0; x < W; x++) {
+      const soil = ground[x] + 4 + Math.round(fbm(gn, x * 0.08, 4.4, 2) * 4);
       for (let y = ground[x]; y < wY; y++) {
-        const t = (y - ground[x]) / (wY - ground[x]);
-        let c = t + dith(x, y) * 0.35 > 0.4 ? p.dirtDark : p.dirt;
-        if (t > 0.75) c = mix(p.dirtDark, p.seaDeep, 0.35);
+        let c: RGB;
+        if (y < soil) {
+          const t = (y - ground[x]) / (soil - ground[x]);
+          c = t + dith(x, y) * 0.35 > 0.55 ? p.dirtDark : p.dirt;
+          if (y === soil - 1) c = mix(p.dirtDark, hex('#05070c'), 0.3);
+        } else {
+          // sable fin, plus sombre et mouillé près de l'eau, ombre portée du talus
+          const g = h2(x, y, 3);
+          const wet = (y - soil) / (wY - soil);
+          c = g > 0.9 ? p.sandLight : g < 0.08 ? mix(p.sand, p.sandDark, 0.7) : p.sand;
+          if (y - soil < 2) c = mix(c, p.sandDark, 0.55);
+          if (wet + dith(x, y) * 0.2 > 0.72) c = mix(c, p.sandDark, 0.75);
+          if (wet > 0.9) c = mix(p.sandDark, p.seaDeep, 0.3);
+        }
         f.fillStyle = css(c);
         f.fillRect(x, y, 1, 1);
       }
-      const lip = Math.round(fbm(gn, x * 0.15, 9.1, 2) * 3);
-      f.fillStyle = css(p.stoneDark);
-      f.fillRect(x, wY - 1, 1, 1 + lip);
+      if (h2(x, 7, 7) < 0.02) {
+        f.fillStyle = css(mix(hex('#f4e8e0'), p.sandDark, p.darken));
+        f.fillRect(x, soil + 3 + Math.floor(h2(x, 8, 8) * (wY - soil - 6)), 2, 1);
+      }
     }
-    for (let k2 = 0; k2 < W / 14; k2++) {
+    for (let k2 = 0; k2 < W / 40; k2++) {
       const sx = Math.floor(r() * W);
-      const sy = ground[sx] + 3 + Math.floor(r() * (wY - gY - 4));
+      const sy = ground[sx] + 2 + Math.floor(r() * 3);
       const sw = 2 + Math.floor(r() * 3);
       f.fillStyle = css(p.stoneDark);
       f.fillRect(sx, sy + 1, sw, 1);
@@ -500,6 +645,19 @@ export class IslandScene {
     const L = phone
       ? { tree: 0.88, sign: 0.1, lantern1: 0.22, fence: [0.27, 0.35], cabin: 0.53, flag: 0.73, lantern2: -1, stones: -1 }
       : { tree: 0.19, sign: 0.31, lantern1: 0.39, fence: [0.44, 0.52], cabin: 0.6, flag: 0.72, lantern2: 0.8, stones: 0.9 };
+    const cabSc = phone ? 1.1 : 1.45;
+    const casters: [number, number, number][] = [
+      [X(L.tree) - 4, 8, (phone ? 0.85 : 1.25) * 64],
+      [X(L.tree) - 34, 70, (phone ? 0.85 : 1.25) * 40],
+      [X(L.cabin) - Math.round(17 * cabSc), Math.round(34 * cabSc), 32 * cabSc],
+      [X(L.sign), 2, 13],
+      [X(L.flag), 1, 23],
+      [X(L.fence[0]), X(L.fence[1]) - X(L.fence[0]), 7],
+    ];
+    if (L.stones > 0) casters.push([X(L.stones) - 6, 19, 16]);
+    for (const lxF of [L.lantern1, L.lantern2]) if (lxF > 0) casters.push([X(lxF), 2, 18]);
+    for (const [cx, cw, ch] of casters) this.castShadow(f, cx, cw, ch, G);
+    for (const fx of phone ? [0.04, 0.42, 0.97] : [0.05, 0.27, 0.49, 0.69, 0.95]) this.drawBoulder(f, X(fx), wY, 4 + Math.floor(r() * 6), 3 + Math.floor(r() * 4));
     this.drawTree(f, X(L.tree), G(X(L.tree)), phone ? 0.85 : 1.25, r);
     this.props.treeX = X(L.tree);
     this.drawSign(f, X(L.sign), G(X(L.sign)));
@@ -509,7 +667,6 @@ export class IslandScene {
       if (Math.abs(x - X(L.cabin)) < 32) continue;
       this.drawBush(f, x, G(x), r);
     }
-    const cabSc = phone ? 1.1 : 1.45;
     const cab = this.drawCabin(f, X(L.cabin), G(X(L.cabin)), cabSc);
     this.props.cabin = cab;
     this.props.chimney = { x: cab.x + Math.round(cab.w * 0.72) + 1, y: cab.y - Math.round(12 * cabSc * 0.95) - 1 };
@@ -544,6 +701,15 @@ export class IslandScene {
     const old = this.clouds;
     this.clouds = Array.from({ length: count }, (_, i) => ({ c: this.makeCloud(22 + Math.floor(cr() * 40), cr), x: old[i]?.x ?? cr() * W, y: 6 + Math.floor(cr() * hY * 0.5), v: 0.6 + cr() * 1.6 }));
 
+    this.vig = document.createElement('canvas');
+    this.vig.width = this.LW;
+    this.vig.height = LH;
+    const vg = this.vig.getContext('2d')!;
+    const vr = vg.createRadialGradient(this.LW / 2, LH * 0.45, this.LW * 0.3, this.LW / 2, LH * 0.45, this.LW * 0.85);
+    vr.addColorStop(0, 'rgba(6,8,20,0)');
+    vr.addColorStop(1, `rgba(6,8,20,${0.28 + this.nf * 0.3})`);
+    vg.fillStyle = vr;
+    vg.fillRect(0, 0, this.LW, LH);
     this.staticAt = performance.now();
     const phase = this.nf > 0.7 ? 'night' : this.nf > 0.25 ? 'twilight' : 'day';
     const key = `${phase}|${this.opts.layout}|${this.LW}x${this.LH}`;
@@ -665,7 +831,7 @@ export class IslandScene {
           }
         }
         if (best < 0) continue;
-        const light = -nx * 0.5 - ny * 0.7 + 0.3 + dith(xx, y) * 0.35;
+        const light = -nx * 0.5 * this.ls - ny * 0.7 + 0.3 + dith(xx, y) * 0.35;
         f.fillStyle = css(light > 0.75 ? p.leafLight : light > 0.2 ? p.leaf : p.leafDark);
         f.fillRect(xx, y, 1, 1);
       }
@@ -688,7 +854,10 @@ export class IslandScene {
       for (let j = 0; j < h - 3; j++) {
         let c = Math.floor(i / 3) % 2 ? p.wood : mix(p.wood, p.woodDark, 0.3);
         if (i % 3 === 0) c = p.woodDark;
-        if (i < 2) c = mix(c, hex('#ffffff'), 0.08);
+        const side = this.ls > 0 ? i / w : 1 - i / w;
+        c = mix(c, p.woodDark, side * 0.35);
+        if (side < 0.08) c = mix(c, this.tint, 0.15);
+        if (j < 2) c = mix(c, hex('#05070c'), 0.35); // ombre du débord de toit
         f.fillStyle = css(c);
         f.fillRect(x0 + i, y0 + j, 1, 1);
       }
@@ -697,7 +866,7 @@ export class IslandScene {
       const half = Math.round(((j + 1) / rh) * (w / 2 + 3));
       for (let i = -half; i <= half; i++) {
         const shingle = (j % 2 === 0 ? i : i + 1) % 3 === 0;
-        f.fillStyle = css(j === rh - 1 ? p.woodDark : shingle ? mix(p.roof, p.woodDark, 0.5) : i < 0 ? mix(p.roof, hex('#ffffff'), 0.08) : p.roof);
+        f.fillStyle = css(j === rh - 1 ? p.woodDark : shingle ? mix(p.roof, p.woodDark, 0.5) : i * this.ls < 0 ? mix(p.roof, this.tint, 0.18) : mix(p.roof, p.woodDark, 0.18));
         f.fillRect(x + i, y0 - rh + j + 1, 1, 1);
       }
     }
@@ -741,6 +910,97 @@ export class IslandScene {
     f.fillRect(wx + 1, wy + wh - 2, 1, 1);
     f.fillRect(wx + 6, wy + wh - 2, 1, 1);
     return { x: x0, y: y0, w, h };
+  }
+
+  /** Couleur d'un pixel de roche : blocs, fissures, facettes éclairées, arêtes, mousse. */
+  private rockCol(x: number, y: number, nx: number, ny: number, lx: number, ly: number, tint: RGB): RGB {
+    const p = this.pal;
+    const CW = 11;
+    const CH = 6;
+    const w = worley(x, y, CW, CH);
+    const edge = w.d2 - w.d1;
+    const macro = fbm(mossNoise, x * 0.035, y * 0.06, 3) - 0.5;
+    if (edge < 0.045 && macro < 0.25) return mix(p.stoneDark, hex('#05070c'), 0.35);
+    const upEdge = worley(x, y - 1, CW, CH).id !== w.id;
+    const fx = nx + (h2(w.id, 0, 7) - 0.5) * 0.8 + macro * 1.4;
+    const fy = ny - 0.1 - h2(w.id, 0, 9) * 0.4;
+    let d = (fx * lx + fy * ly) / Math.hypot(fx, fy) + (dith(x, y) - 0.5) * 0.22 + macro * 0.6;
+    if (upEdge && d > 0.1 && h2(w.id, 2, 3) > 0.35) d += 0.35;
+    if (edge < 0.1) d -= 0.3;
+    let c = d > 0.85 ? mix(p.stoneLight, tint, 0.3) : d > 0.42 ? p.stoneLight : d > -0.02 ? p.stone : d > -0.42 ? p.stoneDark : mix(p.stoneDark, hex('#05070c'), 0.25);
+    c = mix(c, p.dirt, (h2(w.id, 1, 11) - 0.5) * 0.2 + 0.1);
+    if (upEdge && fbm(mossNoise, x * 0.08, y * 0.12, 2) > 0.58) c = mix(c, p.grass, 0.55);
+    return c;
+  }
+
+  private islandTree(k: Ctx, x: number, y: number, h: number, round: boolean) {
+    const p = this.pal;
+    const ls = this.ls;
+    const lit = mix(mix(p.tree, p.hillLight, 0.45), this.tint, 0.12);
+    const mid = p.tree;
+    const dark = p.treeDark;
+    const haze = (c: RGB) => css(mix(c, p.skyBot, 0.12));
+    if (round) {
+      const rr2 = Math.max(2, Math.round(h * 0.45));
+      for (let dy = -rr2; dy <= rr2; dy++)
+        for (let dx = -rr2; dx <= rr2; dx++) {
+          if (dx * dx + dy * dy > rr2 * rr2 + 1) continue;
+          const l = -dx * ls * 0.6 - dy * 0.8 + (dith(x + dx, y + dy) - 0.5) * 1.2;
+          k.fillStyle = haze(l > 1 ? lit : l > -0.6 ? mid : dark);
+          k.fillRect(x + dx, y - rr2 + dy, 1, 1);
+        }
+      k.fillStyle = haze(p.woodDark);
+      k.fillRect(x, y, 1, 2);
+      return;
+    }
+    for (let j = 0; j < h; j++) {
+      const wdt = Math.floor(((j + 1) / h) * 2.4 + (j % 2) * 0.4);
+      for (let dx = -wdt; dx <= wdt; dx++) {
+        const side = dx * ls;
+        k.fillStyle = haze(j === h - 1 && side > 0 ? dark : side < 0 ? lit : side > 0 ? dark : mid);
+        k.fillRect(x + dx, y - h + 1 + j, 1, 1);
+      }
+    }
+    k.fillStyle = haze(dark);
+    k.fillRect(x, y + 1, 1, 1);
+  }
+
+  /** Ombre portée au sol, plus longue quand le soleil est bas. */
+  private castShadow(f: Ctx, x: number, w: number, h: number, G: (x: number) => number) {
+    const strength = this.sunPos.vis ? clamp(this.alt / 5) * (1 - this.weather.cloud * 0.75) : 0;
+    // ombre de contact, toujours présente
+    f.fillStyle = 'rgba(5,8,16,0.28)';
+    for (let i = -1; i <= w; i++) f.fillRect(x + i, G(x + i), 1, 1);
+    if (strength < 0.05) return;
+    const len = Math.min(110, (h / Math.tan((Math.max(this.alt, 4) * Math.PI) / 180)) * 0.45);
+    const dir = this.ls;
+    const start = dir > 0 ? x + w : x;
+    for (let d = -Math.round(w * 0.3); d < len; d++) {
+      const fade = 1 - Math.max(0, d) / len;
+      const xx = start + d * dir;
+      const gy = G(xx);
+      const rows = fade > 0.5 ? 4 : fade > 0.2 ? 3 : 2;
+      for (let j = 0; j < rows; j++) {
+        if (dith(xx, j) > fade * 1.4) continue;
+        f.fillStyle = `rgba(8,12,30,${0.45 * strength})`;
+        f.fillRect(xx, gy - 1 + j, 1, 1);
+      }
+    }
+  }
+
+  private drawBoulder(f: Ctx, cx: number, baseY: number, rw: number, rh: number) {
+    const tint = this.tint;
+    for (let dy = -rh; dy <= 0; dy++)
+      for (let dx = -rw; dx <= rw; dx++) {
+        const q = (dx / rw) ** 2 + (dy / rh) ** 2;
+        if (q > 1 + (h2(cx + dx, dy, 4) - 0.5) * 0.25) continue;
+        const nx = dx / rw;
+        const ny = dy / rh;
+        let c = this.rockCol(cx + dx + 300, baseY + dy + 300, nx, ny * 1.2 - 0.2, -this.ls * 0.62, -0.78, tint);
+        if (dy > -2) c = mix(c, this.pal.seaDeep, 0.45);
+        f.fillStyle = css(c);
+        f.fillRect(cx + dx, baseY + dy, 1, 1);
+      }
   }
 
   private drawPost(f: Ctx, x: number, gy: number) {
@@ -797,7 +1057,9 @@ export class IslandScene {
       for (let j = 0; j < h; j++)
         for (let i = 0; i < w; i++) {
           if (j === 0 && (i === 0 || i === w - 1)) continue;
-          f.fillStyle = css(j < 2 && (i + j) % 2 === 0 ? p.grass : i === w - 1 ? p.stoneDark : i === 0 ? p.stoneLight : p.stone);
+          const litEdge = this.ls > 0 ? i === 0 : i === w - 1;
+          const darkEdge = this.ls > 0 ? i === w - 1 : i === 0;
+          f.fillStyle = css(j < 2 && (i + j) % 2 === 0 ? p.grass : darkEdge ? p.stoneDark : litEdge ? mix(p.stoneLight, this.tint, 0.2) : p.stone);
           f.fillRect(x + dx + i, gy - h + j, 1, 1);
         }
       f.fillStyle = css(p.leafDark);
@@ -814,7 +1076,7 @@ export class IslandScene {
         const dx = (i - w / 2) / (w / 2);
         const dy = (j - h) / h;
         if (dx * dx + dy * dy > 1) continue;
-        const l = -dx * 0.5 - dy * 0.6 + dith(x + i, j) * 0.3;
+        const l = -dx * 0.5 * this.ls - dy * 0.6 + dith(x + i, j) * 0.3;
         f.fillStyle = css(l > 0.7 ? p.leafLight : l > 0.3 ? p.leaf : p.leafDark);
         f.fillRect(x + i - Math.floor(w / 2), gy - h + j, 1, 1);
       }
@@ -856,7 +1118,7 @@ export class IslandScene {
       k.minX = -40;
       k.maxX = W + 8;
     } else {
-      k.baseY = Math.round(this.hY + (this.gY - this.hY) * (0.45 + r() * 0.45));
+      k.baseY = Math.round(this.bY + (this.gY - this.bY) * (0.4 + r() * 0.5));
       k.state = c.kind === 'floater' ? 'move' : 'under';
       k.visible = c.kind === 'floater';
       k.vx = c.kind === 'floater' ? 2 : 0;
@@ -1028,7 +1290,7 @@ export class IslandScene {
     }
     b.globalAlpha = 1;
     if (this.opts.veilleur > 0) this.drawVeilleur();
-    b.drawImage(this.islL, this.off.isl, 0);
+    this.drawIsland();
     this.drawSeaShimmer();
     if (this.nf > 0.45) this.drawBeam();
     for (const k of this.inst) this.updateInst(k, dt);
@@ -1036,6 +1298,7 @@ export class IslandScene {
     for (const k of this.inst) if (k.c.zone === 'air') this.drawInst(k, this.off.isl + M);
     this.updateRare(dt);
     b.drawImage(this.fgL, this.off.fg, 0);
+    this.drawShoreWaves();
     this.drawFlag();
     for (const k of this.inst) if (k.c.zone === 'land') this.drawInst(k, this.off.fg + M);
     this.rotateTimer -= dt;
@@ -1045,10 +1308,120 @@ export class IslandScene {
     if (this.weather.fog > 0.05) this.drawFog();
     this.drawLights();
     this.drawReflection();
+    this.drawWaterLights();
+    this.drawGrade();
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.buf, 0, 0, LW, LH, 0, 0, LW * this.S * this.dpr, LH * this.S * this.dpr);
+  }
+
+  private drawIsland() {
+    const b = this.b;
+    const it = this.itC.getContext('2d')!;
+    it.clearRect(0, 0, this.itC.width, this.itC.height);
+    it.drawImage(this.islL, 0, 0);
+    // ombres des nuages qui glissent sur l'île et la mer
+    if (this.sunPos.vis && this.weather.cloud < 0.85) {
+      it.save();
+      it.globalCompositeOperation = 'source-atop';
+      it.fillStyle = `rgba(10,18,40,${0.16 * clamp(this.alt / 6)})`;
+      for (const c of this.clouds) {
+        const cw = c.c.width * 1.3;
+        const cx = c.x + cw * 0.4 * this.ls * -0.5;
+        const cy = this.bY - 20 + (c.y / this.hY) * 26;
+        for (let y = -5; y <= 5; y++) {
+          const ww = Math.round(cw * 0.5 * Math.sqrt(1 - (y / 6) ** 2));
+          it.fillRect(Math.round(cx + cw / 2 - ww), Math.round(cy + y), ww * 2, 1);
+        }
+      }
+      it.restore();
+    }
+    b.drawImage(this.itC, this.off.isl, 0);
+    // reflet de l'île (et du ciel) dans la mer, ondulé
+    const { bY, gY, t } = this;
+    const len = gY - bY - 1;
+    for (let d = 0; d < len; d++) {
+      const dst = bY + 1 + d;
+      const wob = Math.round(Math.sin(dst * 0.9 + t * 1.8) * (0.4 + d * 0.05));
+      b.globalAlpha = 0.55 * (1 - d / len) + 0.1;
+      b.drawImage(this.buf, 0, bY - Math.round(d * 1.15), this.LW, 1, wob, dst, this.LW, 1);
+    }
+    b.globalAlpha = 1;
+    // écume au pied de l'île
+    const x0 = this.shore.x0 + this.off.isl;
+    const x1 = this.shore.x1 + this.off.isl;
+    b.fillStyle = css(mix(this.pal.seaLight, this.pal.cloud, 0.4), 0.75);
+    for (let x = Math.max(0, x0); x < Math.min(this.LW, x1); x++) {
+      if (Math.sin(x * 0.7 + t * 1.6) + Math.sin(x * 0.23 - t * 0.9) > 0.5) b.fillRect(x, bY + 1, 1, 1);
+      if (Math.sin(x * 0.31 - t * 1.2) > 0.85) b.fillRect(x, bY + 3, 2, 1);
+    }
+  }
+
+  /** Vagues qui montent et redescendent sur le sable de la rive. */
+  private drawShoreWaves() {
+    const b = this.b;
+    const { wY, t, pal: p } = this;
+    const water = css(mix(p.sea, p.seaLight, 0.25), 0.6);
+    const foam = css(mix(p.seaLight, p.cloud, 0.5), 0.85);
+    for (let x = 0; x < this.LW; x++) {
+      const wave = 1.6 + 1.6 * Math.sin(t * 0.8 + x * 0.03) + Math.sin(t * 1.5 - x * 0.11) * 0.8;
+      const hgt = Math.max(0, Math.round(wave));
+      if (!hgt) continue;
+      b.fillStyle = water;
+      b.fillRect(x, wY - hgt, 1, hgt);
+      if (Math.sin(x * 0.9 + t * 2) > -0.3) {
+        b.fillStyle = foam;
+        b.fillRect(x, wY - hgt - 1, 1, 1);
+      }
+    }
+  }
+
+  /** Colonnes de lumière des lanternes et de la fenêtre dans l'eau, scintillement du soleil. */
+  private drawWaterLights() {
+    const b = this.b;
+    const { wY, LH, t } = this;
+    b.save();
+    b.globalCompositeOperation = 'lighter';
+    if (this.nf > 0.35) {
+      const s = clamp((this.nf - 0.35) * 2);
+      const srcs = this.props.lanterns.map((l) => ({ x: l.x + this.off.fg, rgb: '255,180,90', a: 0.5 }));
+      srcs.push({ x: this.props.cabin.x + this.off.fg + Math.round(this.props.cabin.w * 0.55) + 4, rgb: '140,215,255', a: 0.35 });
+      for (const l of srcs)
+        for (let y = wY + 1; y < LH; y += 2) {
+          const u = (y - wY) / (LH - wY);
+          if (Math.sin(y * 1.7 + t * 3 + l.x) < -0.2) continue;
+          const wdt = 1 + Math.round(u * 4 * (0.5 + 0.5 * Math.sin(y * 0.6 - t * 2)));
+          b.fillStyle = `rgba(${l.rgb},${l.a * s * (1 - u)})`;
+          b.fillRect(Math.round(l.x - wdt / 2 + Math.sin(y * 0.8 + t * 2.5)), y, wdt, 1);
+        }
+    }
+    const src = this.sunPos.vis ? this.sunPos : this.moonPos.vis ? this.moonPos : null;
+    if (src) {
+      const r = mulberry32(Math.floor(t * 6));
+      const sx = src.x + this.off.sky;
+      b.fillStyle = this.sunPos.vis ? css(this.tint, 0.7) : 'rgba(200,215,255,0.45)';
+      for (let i = 0; i < 40; i++) {
+        const y = wY + 1 + Math.floor(r() * (LH - wY));
+        const spread = 6 + (y - wY) * 0.9;
+        b.fillRect(Math.round(sx + (r() - 0.5) * spread * 2), y, 1 + Math.floor(r() * 3), 1);
+      }
+    }
+    b.restore();
+  }
+
+  /** Étalonnage final : chaleur de l'heure dorée, vignettage. */
+  private drawGrade() {
+    const b = this.b;
+    const g = clamp(1 - Math.abs(this.alt - 4) / 11) * (this.opts.forceNight ? 0 : 1) * (1 - this.weather.cloud * 0.6);
+    if (g > 0.02) {
+      b.save();
+      b.globalCompositeOperation = 'soft-light';
+      b.fillStyle = `rgba(255,150,70,${0.4 * g})`;
+      b.fillRect(0, 0, this.LW, this.LH);
+      b.restore();
+    }
+    b.drawImage(this.vig, 0, 0);
   }
 
   private drawAurora() {
@@ -1102,7 +1475,7 @@ export class IslandScene {
     const b = this.b;
     const { hY, gY, LW, t, pal: p } = this;
     const light = mix(p.seaLight, p.sea, 0.25);
-    for (let row = hY + 2; row < gY; row += 3) {
+    for (let row = this.bY + 3; row < gY; row += 3) {
       const u = (row - hY) / (gY - hY);
       const gap = Math.round(10 + u * 22);
       const len = Math.round(2 + u * 5);
@@ -1116,7 +1489,7 @@ export class IslandScene {
       const cx = src.x + this.off.isl;
       b.fillStyle = this.sunPos.vis ? 'rgba(255,236,190,0.8)' : 'rgba(225,232,255,0.55)';
       for (let i = 0; i < 26; i++) {
-        const y = hY + 1 + Math.floor(r() * (gY - hY));
+        const y = this.bY + 2 + Math.floor(r() * (gY - this.bY - 2));
         const spread = 4 + (y - hY) * 0.5;
         b.fillRect(Math.round(cx + (r() - 0.5) * spread * 2), y, 1 + Math.floor(r() * 3), 1);
       }
@@ -1273,9 +1646,19 @@ export class IslandScene {
       b.fillRect(x, l.y + 2, 1, 2);
       glow(x, l.y + 3, 22, '255,170,80', 0.32 * strength * flick);
       glow(x, l.y + 3, 6, '255,220,150', 0.5 * strength * flick);
+      b.save();
+      b.translate(x, this.gY);
+      b.scale(1, 0.22);
+      glow(0, 0, 28, '255,170,80', 0.3 * strength * flick);
+      b.restore();
     }
     const cab = this.props.cabin;
     glow(cab.x + this.off.fg + Math.round(cab.w * 0.55) + 4, cab.y + 6, 20, '120,210,255', 0.22 * strength);
+    b.save();
+    b.translate(cab.x + this.off.fg + Math.round(cab.w * 0.55) + 4, this.gY + 1);
+    b.scale(1.4, 0.2);
+    glow(0, 0, 22, '120,210,255', 0.25 * strength);
+    b.restore();
     for (const m of this.props.mushrooms) glow(m.x + this.off.fg, m.y, 5, '95,214,200', 0.35 * strength);
     b.restore();
   }
@@ -1340,8 +1723,8 @@ export class IslandScene {
     const scale = this.opts.layout === 'phone' ? 2 : 3;
     const size = sp.size * scale;
     const rise = (1 - Math.pow(1 - p, 3)) * size * 0.85;
-    const cx = Math.round(this.LW * 0.58);
-    const y = Math.round(this.hY - rise + Math.sin(this.t * 0.8) * 1.5);
+    const cx = this.peak.x + this.off.isl;
+    const y = Math.round(this.peak.y + size * 0.2 - rise + Math.sin(this.t * 0.8) * 1.5);
     const b = this.b;
     const frame = Math.floor(this.t * 0.7) % 7 === 0 ? 1 : 0;
     const key = `v${frame}`;
