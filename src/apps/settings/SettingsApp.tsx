@@ -72,6 +72,17 @@ export default function SettingsApp(_p: AppProps) {
           </div>
           <Seg label="Sons" value={settings.sound ? 'on' : 'off'} onChange={(v) => set({ sound: v === 'on' })} options={[['on', 'Activés'], ['off', 'Coupés']]} />
         </div>
+        <div className="set-row">
+          <div>
+            <div className="set-label">Musique de fond</div>
+            <div className="muted small">Cordes pincées et bruits de l’île, composées en direct. Elle change entre le jour et la nuit.</div>
+          </div>
+          <Seg label="Musique" value={settings.music ? 'on' : 'off'} onChange={(v) => set({ music: v === 'on' })} options={[['on', 'Jouée'], ['off', 'Coupée']]} />
+        </div>
+        <div className="set-row">
+          <div className="set-label">Volume de la musique</div>
+          <input type="range" min={0} max={1} step={0.05} value={settings.musicVolume} onChange={(e) => set({ musicVolume: +e.target.value })} aria-label="Volume de la musique" style={{ accentColor: 'var(--accent)', minWidth: 200 }} />
+        </div>
       </section>
       <section className="set-group">
         <h3>Fichiers</h3>

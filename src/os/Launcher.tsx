@@ -31,7 +31,7 @@ export function useSearch(q: string): SearchItem[] {
       .filter((a) => norm(`${APPS[a].name} ${APPS[a].keywords}`).includes(nq))
       .map((a) => ({ key: `app-${a}`, label: APPS[a].name, sub: APPS[a].desc, kind: 'app', app: a, run: () => openApp(a) }));
     const creatures: SearchItem[] = isAvailable('bestiary')
-      ? CREATURES.filter((c) => norm(c.name + ' ' + c.latin).includes(nq))
+      ? CREATURES.filter((c) => useOS.getState().progress.discovered.includes(c.id) && norm(c.name + ' ' + c.latin).includes(nq))
           .slice(0, 5)
           .map((c) => ({ key: `cr-${c.id}`, label: c.name, sub: `Bestiaire · ${c.latin}`, kind: 'creature', app: 'bestiary', run: () => openApp('bestiary', { creature: c.id }) }))
       : [];

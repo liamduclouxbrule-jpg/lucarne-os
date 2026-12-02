@@ -14,7 +14,7 @@ const browser = await chromium.launch();
 for (const c of cases) {
   if (only && !c.name.includes(only)) continue;
   const ctx = await browser.newContext({ viewport: c.vp, deviceScaleFactor: 1, isMobile: !!c.mobile, hasTouch: !!c.mobile });
-  await ctx.addInitScript(() => localStorage.setItem('lucarne:v1', JSON.stringify({ state: { bootSeen: true }, version: 1 })));
+  await ctx.addInitScript(() => localStorage.setItem('lucarne:v1', JSON.stringify({ state: { bootSeen: true, progress: { welcomed: true } }, version: 1 })));
   const page = await ctx.newPage();
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CREATURES, creatureById } from '../../world/creatures';
 import { creatureSVG } from '../../world/genome';
-import { useUI } from '../../os/store';
+import { useOS, useUI } from '../../os/store';
 import { Glyph } from '../../os/icons';
 import { sfx } from '../../os/sound';
 import { decodeTiers, emptyTiers, encodeTiers, TIERS, unranked, type Tier, type TierState } from './tierCodec';
@@ -47,6 +47,7 @@ export function TierList({ initial }: { initial?: string }) {
   const [sel, setSel] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const start = useRef<{ id: string; x: number; y: number; pointerId: number } | null>(null);
+  const discovered = useOS((s) => s.progress.discovered);
 
   useEffect(() => {
     if (initial) queueMicrotask(() => setTiers(decodeTiers(initial)));
@@ -61,8 +62,8 @@ export function TierList({ initial }: { initial?: string }) {
 
   const pool = useMemo(() => {
     const ids = new Set(unranked(tiers));
-    return applyFilters(CREATURES.filter((c) => ids.has(c.id)), filters).map((c) => c.id);
-  }, [tiers, filters]);
+    return applyFilters(CREATURES.filter((c) => ids.has(c.id) && discovered.includes(c.id)), filters).map((c) => c.id);
+  }, [tiers, filters, discovered]);
 
   const moveTo = (id: string, zone: Zone, index = Infinity) => {
     setTiers((t) => {
@@ -297,7 +298,7 @@ export function TierList({ initial }: { initial?: string }) {
       <Filters value={filters} onChange={setFilters} compact />
       <div className={`tl-pool${drag?.zone === 'pool' ? ' is-over' : ''}`} data-drop="pool" aria-label="Créatures non classées">
         {rowItems(pool, 'pool')}
-        {!pool.length && <span className="muted small">Aucune créature ne correspond (ou toutes sont classées).</span>}
+        {!pool.length && <span className="muted small">Aucune créature disponible : classe-les toutes, ou découvre-en d’autres sur l’île.</span>}
       </div>
       {drag && (
         <div className="tl-ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">

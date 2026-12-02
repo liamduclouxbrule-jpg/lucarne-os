@@ -77,6 +77,7 @@ function Home() {
   const windows = useOS((s) => s.windows);
   const highlight = useUI((s) => s.highlight);
   const [search, setSearch] = useState(false);
+  const music = useOS((s) => s.settings.music && s.settings.sound);
   useOS((s) => s.progress.finale);
   const apps = APP_ORDER.filter((a) => isAvailable(a) && !DOCK.includes(a));
   const dock = DOCK.filter(isAvailable);
@@ -106,9 +107,18 @@ function Home() {
       }}
     >
       <VeluneWidget compact />
-      <button className="ph-searchbtn" onClick={() => setSearch(true)}>
-        <Glyph name="search" size={16} /> Chercher
-      </button>
+      <div className="ph-pills">
+        <button className="ph-searchbtn" onClick={() => setSearch(true)}>
+          <Glyph name="search" size={16} /> Chercher
+        </button>
+        <button
+          className={`ph-searchbtn${music ? ' is-on' : ''}`}
+          onClick={() => useOS.getState().setSettings(music ? { music: false } : { music: true, sound: true })}
+          aria-label={music ? 'Couper la musique' : 'Lancer la musique'}
+        >
+          <Glyph name={music ? 'music' : 'musicoff'} size={16} /> {music ? 'Musique' : 'Muet'}
+        </button>
+      </div>
       <div className="ph-grid" role="list">
         {apps.map((a) => (
           <div role="listitem" key={a}>

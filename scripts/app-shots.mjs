@@ -6,7 +6,7 @@ const mobile = mode === 'mobile';
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: mobile, hasTouch: mobile });
 const extra = JSON.parse(process.env.STATE ?? '{}');
-await ctx.addInitScript((extra) => { if (!localStorage.getItem('lucarne:v1')) localStorage.setItem('lucarne:v1', JSON.stringify({ state: { bootSeen: true, ...extra }, version: 1 })); }, extra);
+await ctx.addInitScript((extra) => { if (!localStorage.getItem('lucarne:v1')) localStorage.setItem('lucarne:v1', JSON.stringify({ state: { bootSeen: true, ...extra, progress: { welcomed: true, ...(extra.progress ?? {}) } }, version: 1 })); }, extra);
 const page = await ctx.newPage();
 const errors = [];
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

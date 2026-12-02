@@ -5,7 +5,7 @@ import { beforeEach } from 'vitest';
 
 const st = (o: Partial<PipState> = {}): PipState => ({ secrets: [], fragments: [], notesRead: 0, finale: false, asked: false, ...o });
 
-describe('actions de Pip', () => {
+describe('actions de Mochi', () => {
   it('extrait les actions et nettoie le texte', () => {
     const r = parseActions('On joue ? <action type="open" app="chess"/> Et regarde ça <action type="highlight" app="radio"></action>');
     expect(r.clean).toBe('On joue ? Et regarde ça');
@@ -32,7 +32,7 @@ describe('actions de Pip', () => {
   });
 });
 
-describe('Pip hors ligne', () => {
+describe('Mochi hors ligne', () => {
   it('répond à des mots-clés et agit sur l’OS', () => {
     expect(offlineReply('On fait une partie d’échecs ?', st())).toContain('app="chess"');
     expect(offlineReply('Où est Iris ?', st())).toContain('îlot');
@@ -53,7 +53,7 @@ describe('Pip hors ligne', () => {
   });
 });
 
-describe('Pip hors ligne : mémoire et contexte', () => {
+describe('Mochi hors ligne : mémoire et contexte', () => {
   beforeEach(() => resetPipMemory());
   it('retient le prénom du visiteur', () => {
     expect(offlineReply('Je m’appelle Liam', st())).toContain('Liam');

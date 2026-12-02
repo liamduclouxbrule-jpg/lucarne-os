@@ -28,7 +28,7 @@ function loadMsgs(): Msg[] {
 
 function pipState(): PipState {
   const s = useOS.getState();
-  return { secrets: s.secrets, fragments: s.progress.fragments, notesRead: s.progress.notesRead.length, finale: s.progress.finale, asked: s.progress.pipAsked };
+  return { secrets: s.secrets, fragments: s.progress.fragments, notesRead: s.progress.notesRead.length, finale: s.progress.finale, asked: s.progress.pipAsked, discovered: s.progress.discovered };
 }
 
 export function runActions(actions: PipAction[]) {
@@ -156,13 +156,13 @@ export default function PipApp(_p: AppProps) {
           <PipAvatar size={54} awake={finale} />
         </div>
         <div>
-          <div className="title-font pip-name">Pip{finale ? ' · le Veilleur' : ''}</div>
+          <div className="title-font pip-name">Mochi{finale ? ' · le Veilleur' : ''}</div>
           <div className="pip-status small">
             <span className={`pip-dot${busy ? ' is-busy' : ''}`} /> {busy ? 'réfléchit…' : 'éveillé'}
           </div>
         </div>
       </header>
-      <div className="pip-log scroll" ref={scroll} role="log" aria-live="polite" aria-label="Conversation avec Pip">
+      <div className="pip-log scroll" ref={scroll} role="log" aria-live="polite" aria-label="Conversation avec Mochi">
         {msgs.map((m, i) => (
           <div key={i} className={`pip-msg is-${m.role}`}>
             {m.role === 'assistant' && <PipAvatar size={28} awake={finale} />}
@@ -186,7 +186,7 @@ export default function PipApp(_p: AppProps) {
           void send(input);
         }}
       >
-        <input className="field" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Écris à Pip…" aria-label="Message pour Pip" maxLength={500} />
+        <input className="field" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Écris à Mochi…" aria-label="Message pour Mochi" maxLength={500} />
         <button className="btn btn-primary btn-icon" type="submit" disabled={busy || !input.trim()} aria-label="Envoyer">
           <Glyph name="send" />
         </button>

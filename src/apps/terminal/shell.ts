@@ -257,7 +257,7 @@ export function run(raw: string, ctx: TermCtx): TermResult {
         'Thème     papier & encre',
         `Faune     40 espèces (+1 ?)`,
         `Secrets   ${ctx.secrets}/12`,
-        'Assistant Pip (1 œil, officiellement)',
+        'Assistant Mochi (1 œil, officiellement)',
       ];
       const out: Line[] = [];
       for (let i = 0; i < Math.max(art.length, info.length); i++) out.push({ text: `${(art[i] ?? '').padEnd(23)} ${info[i] ?? ''}`, cls: 'ascii' });
@@ -268,13 +268,13 @@ export function run(raw: string, ctx: TermCtx): TermResult {
       return {
         out: [
           { text: '[sudo] mot de passe pour visiteur : ********', cls: 'dim' },
-          { text: 'Pip : Oh ! Tu veux les pleins pouvoirs ? Moi aussi, j’aimerais bien.', cls: 'pip' },
-          { text: 'Pip : Mais ici, même Iris doit demander gentiment aux Pimpoules.', cls: 'pip' },
+          { text: 'Mochi : Oh ! Tu veux les pleins pouvoirs ? Moi aussi, j’aimerais bien.', cls: 'pip' },
+          { text: 'Mochi : Mais ici, même Iris doit demander gentiment aux Pimpoules.', cls: 'pip' },
           { text: 'sudo : visiteur n’est pas dans le fichier sudoers. Cet incident sera signalé à une Pimpoule.', cls: 'err' },
         ],
       };
     case 'rm':
-      return { out: [{ text: 'rm : non. Iris a dit « merci de ne rien effacer ». Pip veille.', cls: 'err' }] };
+      return { out: [{ text: 'rm : non. Iris a dit « merci de ne rien effacer ». Mochi veille.', cls: 'err' }] };
     case 'mkdir':
     case 'touch':
     case 'vim':
@@ -294,7 +294,7 @@ export function run(raw: string, ctx: TermCtx): TermResult {
     case 'fortune':
       return { out: [{ text: FORTUNES[Math.floor(ctx.now.getTime() / 1000) % FORTUNES.length], cls: 'accent' }] };
     case 'pip':
-      return { out: [{ text: params.length ? 'Pip : Je t’entends ! Mais je parle mieux dans ma propre fenêtre.' : 'Pip : Oui ?', cls: 'pip' }], effects: [{ type: 'open', app: 'pip' }] };
+      return { out: [{ text: params.length ? 'Mochi : Je t’entends ! Mais je parle mieux dans ma propre fenêtre.' : 'Mochi : Oui ?', cls: 'pip' }], effects: [{ type: 'open', app: 'pip' }] };
     case 'observe': {
       const eye = [
         '            .  *    .        *     .     ',

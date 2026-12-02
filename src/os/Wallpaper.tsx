@@ -4,6 +4,7 @@ import { useOS, useUI } from './store';
 import { usePrefersReducedMotion } from './hooks';
 import { openApp } from './apps';
 import { discover } from './secrets';
+import { discoverCreatures } from './discovery';
 import { isDarkTheme } from './time';
 
 let currentScene: IslandScene | null = null;
@@ -28,7 +29,8 @@ export function Wallpaper({ layout }: { layout: 'desktop' | 'phone' }) {
       { layout, reducedMotion: reduced, aurora, veilleur: 0, forceNight: false },
       {
         onCreatureClick: (id) => {
-          if (id !== 'lumelle' || useOS.getState().secrets.includes('lumelle')) openApp('bestiary', { creature: id });
+          const fresh = discoverCreatures([id], 'île');
+          if (!fresh.length) openApp('bestiary', { creature: id });
         },
         onRareSeen: () => discover('lumelle'),
       },
@@ -39,11 +41,14 @@ export function Wallpaper({ layout }: { layout: 'desktop' | 'phone' }) {
     scene.start();
     const onResize = () => scene.resize();
     const onVis = () => (document.hidden ? scene.stop() : scene.start());
+    const onMove = (e: PointerEvent) => scene.pointer((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
+    window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', onVis);
     return () => {
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pointermove', onMove);
       scene.dispose();
       if (currentScene === scene) currentScene = null;
     };

@@ -59,7 +59,7 @@ function MailView({ m, onBack }: { m: Mail; onBack?: () => void }) {
       <h2 className="ml-subject title-font">{m.subject}</h2>
       <div className="ml-from">
         <span className="ml-avatar" style={{ background: m.auto ? 'var(--ink-3)' : `hsl(${avatarHue(m.from)} 55% 55%)` }} aria-hidden="true">
-          {m.from === 'Pip' ? '◉' : initials(m.from)}
+          {m.from === 'Mochi' ? '◉' : initials(m.from)}
         </span>
         <div>
           <div>
@@ -92,7 +92,7 @@ function MailView({ m, onBack }: { m: Mail; onBack?: () => void }) {
           <button
             className="btn btn-sm"
             onClick={() =>
-              useUI.getState().notify({ icon: 'pip', title: 'Pip', body: 'Ce n’est pas ta boîte mail, petit curieux. Mais je garderai le brouillon pour Iris.', timeout: 5000 })
+              useUI.getState().notify({ icon: 'pip', title: 'Mochi', body: 'Ce n’est pas ta boîte mail, petit curieux. Mais je garderai le brouillon pour Iris.', timeout: 5000 })
             }
           >
             <Glyph name="reply" size={14} /> Répondre

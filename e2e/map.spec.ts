@@ -15,10 +15,10 @@ test('carte : les coordonnées cachées révèlent l’îlot (secret)', async ({
 test('bestiaire : fiche détaillée et tier list au toucher', async ({ page }) => {
   await boot(page);
   await openViaUI(page, 'bestiary');
-  await page.locator('[data-creature="pieuvrette"]').click();
-  await expect(page.locator('.bs-detail-name')).toHaveText('Pieuvrette rieuse');
+  await page.locator('[data-creature="pimpoule"]').click();
+  await expect(page.locator('.bs-detail-name')).toHaveText('Pimpoule des dunes');
   await page.getByRole('tab', { name: 'Tier list' }).click();
-  await page.locator('.tl-pool [data-token="lumelle"]').click();
+  await page.locator('.tl-pool [data-token="goeminet"]').click();
   await page.locator('.tl-label').first().click();
-  await expect(page.locator('[data-drop="S"] [data-token="lumelle"]')).toBeVisible();
+  await expect(page.locator('[data-drop="S"] [data-token="goeminet"]')).toBeVisible();
 });

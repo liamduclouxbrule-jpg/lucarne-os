@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { boot, openViaUI, trackErrors } from './helpers';
 
-test('échecs : je joue e4 au clic-clic, Pip répond', async ({ page }) => {
+test('échecs : je joue e4 au clic-clic, Mochi répond', async ({ page }) => {
   const errors = trackErrors(page);
   await boot(page);
   await openViaUI(page, 'chess');

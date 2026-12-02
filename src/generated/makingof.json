@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-02T10:45:13.848Z",
+ "generatedAt": "2026-12-02T11:16:37.400Z",
  "commits": [
   {
    "hash": "e4b6a92",
@@ -65,18 +65,23 @@
    "hash": "702ba09",
    "date": "2026-12-02T10:34:20+00:00",
    "subject": "Pip : fonction Node.js au lieu d'Edge (dépendance optionnelle du SDK refusée par Edge)"
+  },
+  {
+   "hash": "7916a7b",
+   "date": "2026-12-02T10:45:13+00:00",
+   "subject": "Pip hors ligne : répertoire enrichi, mémoire (prénom, sujet, propositions), météo et heure réelles ; statut « éveillé »"
   }
  ],
  "stats": {
-  "commits": 13,
-  "files": 125,
-  "codeFiles": 115,
-  "lines": 18895,
+  "commits": 14,
+  "files": 129,
+  "codeFiles": 119,
+  "lines": 19918,
   "byExt": {
-   "ts": 8139,
+   "ts": 8616,
    "mjs": 87,
-   "tsx": 5968,
-   "css": 4701
+   "tsx": 6192,
+   "css": 5023
   },
   "unitTests": 164,
   "e2eTests": 15,

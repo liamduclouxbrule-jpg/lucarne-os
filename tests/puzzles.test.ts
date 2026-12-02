@@ -15,7 +15,7 @@ describe('problèmes d’échecs générés', () => {
   it.each(PUZZLES.map((p) => [p.id, p] as const))('%s : solution unique vérifiée', (_id, p) => {
     expect(verify(p.fen, p.n as 2 | 3)).toEqual(p.line);
   });
-  it('le problème de Pip (fragment 1) : mat en 2, clé unique, coup calme', () => {
+  it('le problème de Mochi (fragment 1) : mat en 2, clé unique, coup calme', () => {
     expect(verify(PIP_PUZZLE.fen, 2)).toEqual(PIP_PUZZLE.line);
     const pos = new Position(PIP_PUZZLE.fen);
     const m = pos.moveFromUci(PIP_PUZZLE.line[0])!;

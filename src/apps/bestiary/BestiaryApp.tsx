@@ -13,6 +13,7 @@ import { TierList } from './TierList';
 import './bestiary.css';
 
 const RARITY_STARS: Record<string, number> = { commune: 1, 'peu commune': 2, rare: 3, légendaire: 4, unique: 5 };
+const RARITY_CLASS: Record<string, string> = { commune: 'c', 'peu commune': 'pc', rare: 'r', légendaire: 'l', unique: 'u' };
 const ACTIVITY_ICON: Record<string, string> = { diurne: 'sun', nocturne: 'moon', crépusculaire: 'cloud' };
 
 const formatFirst = (d: string) => {
@@ -38,9 +39,8 @@ function Card({ c, locked, onOpen }: { c: Creature; locked?: boolean; onOpen: ()
         )}
       </span>
       {!locked && (
-        <span className="bs-stars" aria-label={`Rareté : ${c.rarity}`}>
-          {'●'.repeat(RARITY_STARS[c.rarity])}
-          <span className="bs-stars-off">{'●'.repeat(5 - RARITY_STARS[c.rarity])}</span>
+        <span className={`bs-rarity is-${RARITY_CLASS[c.rarity]}`} aria-label={`Rareté : ${c.rarity}`}>
+          {'★'.repeat(RARITY_STARS[c.rarity])} {c.rarity}
         </span>
       )}
     </button>
@@ -107,7 +107,9 @@ export default function BestiaryApp({ props, win, setTitle }: AppProps) {
     });
   }, [props.creature, props.tab, win.nonce]);
 
-  const list = useMemo(() => applyFilters(CREATURES, filters), [filters]);
+  const discovered = useOS((s) => s.progress.discovered);
+  const list = useMemo(() => applyFilters(CREATURES.filter((c) => discovered.includes(c.id)), filters), [filters, discovered]);
+  const remaining = CREATURES.length - discovered.filter((id) => CREATURES.some((c) => c.id === id)).length;
   const cur = current ? creatureById(current) : null;
   const showVeilleur = !filters.q && !filters.habitats.length && !filters.rarities.length && !filters.activities.length && !filters.sizes.length;
 
@@ -126,13 +128,20 @@ export default function BestiaryApp({ props, win, setTitle }: AppProps) {
             Tier list
           </button>
         </div>
-        <span className="muted small bs-count">{CREATURES.length} espèces · une fiche verrouillée</span>
+        <span className="bs-progress" title={`${CREATURES.length - remaining} créatures découvertes sur ${CREATURES.length}`}>
+          <span className="bs-progress-bar">
+            <span style={{ width: `${((CREATURES.length - remaining) / CREATURES.length) * 100}%` }} />
+          </span>
+          <span className="small">
+            <strong>{CREATURES.length - remaining}</strong>/{CREATURES.length} découvertes
+          </span>
+        </span>
       </div>
       {tab === 'tier' ? (
         <div className="bs-body scroll">
           <TierList initial={typeof props.tl === 'string' ? props.tl : undefined} />
         </div>
-      ) : cur && (cur.id !== 'veilleur' || finale) ? (
+      ) : cur && (cur.id === 'veilleur' ? finale : discovered.includes(cur.id)) ? (
         <Detail c={cur} onBack={() => setCurrent(null)} />
       ) : (
         <div className="bs-body scroll">
@@ -158,6 +167,11 @@ export default function BestiaryApp({ props, win, setTitle }: AppProps) {
               <button className="btn btn-ghost btn-sm" onClick={() => setLockedMsg(false)} aria-label="Fermer">
                 <Glyph name="close" size={12} />
               </button>
+            </div>
+          )}
+          {remaining > 0 && !filters.q && (
+            <div className="bs-remaining">
+              <strong>Encore {remaining} créature{remaining > 1 ? 's' : ''} à découvrir.</strong> Touche celles qui passent sur l’île, lis les carnets d’Iris, explore la carte… Certaines ne sortent que la nuit.
             </div>
           )}
           {!list.length && <div className="empty">Aucune créature ne correspond à ces filtres.</div>}

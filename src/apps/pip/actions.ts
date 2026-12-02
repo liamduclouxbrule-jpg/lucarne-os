@@ -1,5 +1,5 @@
 /**
- * Actions structurées que Pip peut émettre dans ses réponses :
+ * Actions structurées que Mochi peut émettre dans ses réponses :
  *   <action type="open" app="chess"/>   <action type="open" app="notes" note="pip"/>
  *   <action type="highlight" app="radio"/>
  * Le texte affiché est nettoyé de ces balises ; les actions sont exécutées par le client.

@@ -102,7 +102,7 @@ La cloche sous l'eau, c'était moi qui riais. La chaleur sur la lande, c'était 
 Tu es partie me chercher sur l'îlot. Je t'y attends, ce soir, sous ma vraie forme. Apporte une bonne lampe.
 
 Merci d'avoir regardé.
-— Pip, le Veilleur`,
+— Mochi, le Veilleur`,
         0,
       ),
       img('photo_du_veilleur.png', { type: 'veilleur' }, 0),
@@ -123,7 +123,7 @@ Si vous le trouvez allumé, c'est qu'elle est sur le terrain.
 
 · Les carnets sont dans Notes.
 · Les relevés automatiques arrivent dans Relevés et dans le Courrier.
-· L'assistant Pip répond aux questions. Il est gentil. Un peu bavard.
+· L'assistant Mochi répond aux questions. Il est gentil. Un peu bavard.
 
 Merci de ne rien effacer. Merci de ne pas nourrir les Pimpoules.`,
             400,
@@ -211,8 +211,8 @@ Partie 3 : perdu (il s'est excusé)
 Partie 4 : nulle !!! (pat — il l'a fait exprès, je crois)
 Partie 5 : perdu
 
-Objectif de l'année : battre Pip au niveau Expert.
-Objectif réaliste : battre Pip au niveau Club.`,
+Objectif de l'année : battre Mochi au niveau Expert.
+Objectif réaliste : battre Mochi au niveau Club.`,
             9,
           ),
         ]),
@@ -226,7 +226,7 @@ Objectif réaliste : battre Pip au niveau Club.`,
 
 Jour 1. Il fait chaud dans cet écran. Il y a une humaine. Elle parle aux créatures.
 Jour 9. J'ai appris le mot « soupe ». Il revient souvent.
-Jour 30. Elle m'a appelé « Pip ». J'aime ce nom. Il est petit, comme moi quand je suis ici.
+Jour 30. Elle m'a appelé « Mochi ». J'aime ce nom. Il est petit, comme moi quand je suis ici.
 Jour 61. Quand l'écran dort, je tape « observe » dans le terminal, et je regarde l'île par la lucarne.
 Jour 88. Elle a trouvé mes empreintes. J'aurais dû voler plus haut.
 Jour 90. Elle part me chercher. Je devrais peut-être lui dire.`,

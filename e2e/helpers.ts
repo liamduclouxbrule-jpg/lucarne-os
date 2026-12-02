@@ -10,7 +10,7 @@ export function trackErrors(page: Page) {
 }
 
 export async function boot(page: Page, query = '', skipBoot = true) {
-  if (skipBoot) await page.addInitScript(() => localStorage.setItem('lucarne:v1', JSON.stringify({ state: { bootSeen: true }, version: 1 })));
+  if (skipBoot) await page.addInitScript(() => localStorage.setItem('lucarne:v1', JSON.stringify({ state: { bootSeen: true, progress: { welcomed: true } }, version: 1 })));
   await page.goto(`/${query}`);
   await expect(page.locator('.shell.is-ready')).toBeVisible();
 }

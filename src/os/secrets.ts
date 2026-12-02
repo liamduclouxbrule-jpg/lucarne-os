@@ -19,7 +19,7 @@ export interface SecretDef {
   id: SecretId;
   title: string;
   reward: string;
-  /** Indices progressifs (du plus vague au plus précis) — utilisés par Pip. */
+  /** Indices progressifs (du plus vague au plus précis) — utilisés par Mochi. */
   hints: string[];
 }
 
@@ -62,18 +62,18 @@ export const SECRETS: SecretDef[] = [
   },
   {
     id: 'puzzle',
-    title: 'Le problème de Pip',
+    title: 'Le problème de Mochi',
     reward: 'Fragment 1 du mot de passe : NOC',
     hints: [
       'Iris jouait aux échecs contre moi. Elle a gardé un de mes problèmes.',
-      'Regarde dans la note « Pip et moi ».',
+      'Regarde dans la note « Mochi et moi ».',
       'Les blancs matent en deux coups. Le premier coup n’est pas une prise.',
     ],
   },
   {
     id: 'expert',
-    title: 'Échec et mat, Pip !',
-    reward: 'Tu as battu Pip au niveau Expert.',
+    title: 'Échec et mat, Mochi !',
+    reward: 'Tu as battu Mochi au niveau Expert.',
     hints: ['Au niveau Expert, je réfléchis vraiment. Bonne chance.', 'Les finales simplifiées sont ton amie.'],
   },
   {
@@ -115,7 +115,7 @@ export const SECRETS: SecretDef[] = [
   {
     id: 'question',
     title: 'La bonne question',
-    reward: 'Pip a avoué… un peu.',
+    reward: 'Mochi a avoué… un peu.',
     hints: ['Tu m’as déjà demandé qui je suis vraiment ?', 'Et si tu me demandais si c’est moi, le Veilleur ?'],
   },
   {
@@ -152,7 +152,7 @@ export function discover(id: SecretId): boolean {
   return true;
 }
 
-/** Prochain secret non trouvé et indice adapté (pour Pip). */
+/** Prochain secret non trouvé et indice adapté (pour Mochi). */
 export function nextHint(found: string[], level = 0): { def: SecretDef; hint: string } | null {
   const order: SecretId[] = ['hidden', 'trash', 'puzzle', 'repair', 'radio', 'veilleur', 'ilot', 'observe', 'konami', 'lumelle', 'question', 'expert'];
   const id = order.find((x) => !found.includes(x));

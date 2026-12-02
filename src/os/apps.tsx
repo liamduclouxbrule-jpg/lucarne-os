@@ -29,7 +29,7 @@ export interface AppDef {
 export const APPS: Record<AppId, AppDef> = {
   pip: {
     id: 'pip',
-    name: 'Pip',
+    name: 'Mochi',
     desc: "L'assistant d'Iris",
     keywords: 'assistant chat aide discuter parler indice',
     size: [420, 600],
@@ -96,7 +96,7 @@ export const APPS: Record<AppId, AppDef> = {
   chess: {
     id: 'chess',
     name: 'Échecs',
-    desc: 'Jouer contre Pip',
+    desc: 'Jouer contre Mochi',
     keywords: 'échecs chess jeu partie problème moteur',
     size: [1000, 700],
     min: [360, 480],

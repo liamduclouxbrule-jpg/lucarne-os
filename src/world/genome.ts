@@ -355,17 +355,17 @@ export function creatureSVG(c: Creature, opts: SvgOptions = {}): string {
     `</g></svg>`;
 }
 
-/** Le Veilleur : grande créature douce, faite de nuit et de lucarnes. */
+/** Le Veilleur : la vraie forme de Mochi, un grand slime de nuit aux cinq yeux. */
 function veilleurSVG(opts: SvgOptions): string {
   const sil = !!opts.silhouette;
   const id = `vl${opts.uid ?? (uidCounter++).toString(36)}`;
   const body = sil ? INK : `url(#${id}body)`;
   const eyes = [
-    [50, 46, 9],
-    [34, 54, 5],
-    [66, 54, 5],
-    [42, 34, 3.5],
-    [58, 34, 3.5],
+    [50, 48, 9.5],
+    [33, 56, 5],
+    [67, 56, 5],
+    [40, 36, 3.8],
+    [60, 36, 3.8],
   ]
     .map(([x, y, rr]) =>
       sil
@@ -375,10 +375,11 @@ function veilleurSVG(opts: SvgOptions): string {
     .join('');
   const dims = opts.px ? ` width="${opts.px}" height="${opts.px}"` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg"${dims} viewBox="0 0 100 100" class="creature-svg${opts.animated ? ' is-animated' : ''} k-floater" role="img" aria-label="${sil ? 'Créature inconnue' : 'Le Veilleur'}">` +
-    `<defs><radialGradient id="${id}body" cx=".5" cy=".35"><stop offset="0" stop-color="#3b4a7a"/><stop offset=".7" stop-color="#1d2547"/><stop offset="1" stop-color="#121833"/></radialGradient><radialGradient id="${id}halo"><stop offset="0" stop-color="#ffcf5a" stop-opacity=".35"/><stop offset="1" stop-color="#ffcf5a" stop-opacity="0"/></radialGradient></defs>` +
-    (sil ? '' : `<circle cx="50" cy="50" r="48" fill="url(#${id}halo)"/>`) +
-    `<g class="cr-bob"><path d="M50,12 C74,12 84,34 82,56 C80,74 88,82 80,90 C72,84 68,92 60,86 C54,94 46,94 40,86 C32,92 28,84 20,90 C12,82 20,74 18,56 C16,34 26,12 50,12Z" fill="${body}" stroke="${INK}" stroke-width="2.2"/>` +
-    (sil ? '' : `<g fill="#ffcf5a" opacity=".8"><circle cx="28" cy="72" r="1.2"/><circle cx="70" cy="70" r="1.4"/><circle cx="62" cy="80" r="1"/><circle cx="36" cy="80" r="1.1"/><circle cx="50" cy="70" r="1.3"/></g>`) +
+    `<defs><radialGradient id="${id}body" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#7fe0c4"/><stop offset=".45" stop-color="#2f7f86"/><stop offset="1" stop-color="#16304a"/></radialGradient><radialGradient id="${id}halo"><stop offset="0" stop-color="#ffcf5a" stop-opacity=".35"/><stop offset="1" stop-color="#ffcf5a" stop-opacity="0"/></radialGradient><radialGradient id="${id}core"><stop offset="0" stop-color="#fff2b8"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs>` +
+    (sil ? '' : `<circle cx="50" cy="52" r="48" fill="url(#${id}halo)"/>`) +
+    `<g class="cr-bob"><path d="M56,18 q4,-12 14,-12 q-2,10 -14,12Z" fill="${sil ? INK : '#6cbf4a'}" stroke="${INK}" stroke-width="2"/>` +
+    `<path d="M50,18 C74,18 90,40 90,66 C90,76 86,80 80,82 C76,88 70,84 66,88 C60,92 56,86 50,88 C44,90 40,86 34,88 C28,88 26,84 20,82 C12,80 10,74 10,66 C10,40 26,18 50,18Z" fill="${body}" stroke="${INK}" stroke-width="2.2"/>` +
+    (sil ? '' : `<ellipse cx="30" cy="36" rx="9" ry="5" transform="rotate(-35 30 36)" fill="#fff" opacity=".35"/><circle cx="64" cy="74" r="10" fill="url(#${id}core)"/><g fill="#ffcf5a" opacity=".8"><circle cx="26" cy="72" r="1.2"/><circle cx="74" cy="66" r="1.4"/><circle cx="44" cy="78" r="1.1"/></g>`) +
     `<g class="cr-blink">${eyes}</g></g></svg>`;
 }
 

@@ -6,6 +6,7 @@ import { Glyph } from '../../os/icons';
 import { useNow } from '../../os/hooks';
 import { dayPhase, weatherAt } from '../../os/time';
 import { FREQ_MAX, FREQ_MIN, RadioEngine, STATIONS } from './radioEngine';
+import { duckMusic } from '../../os/music';
 import './radio.css';
 
 let engine: RadioEngine | null = null;
@@ -49,6 +50,7 @@ export default function RadioApp(_p: AppProps) {
     () => () => {
       engine?.stop();
       engine = null;
+      duckMusic(false);
     },
     [],
   );
@@ -100,6 +102,7 @@ export default function RadioApp(_p: AppProps) {
     if (on) {
       engine?.stop();
       engine = null;
+      duckMusic(false);
       setOn(false);
       setTape('');
       return;
@@ -108,6 +111,7 @@ export default function RadioApp(_p: AppProps) {
     engine = new RadioEngine();
     engine.volume = vol;
     if (engine.start()) {
+      duckMusic(true);
       engine.tune(freq);
       setOn(true);
     }

@@ -158,10 +158,10 @@ Iris`,
   {
     id: 'm07',
     folder: 'inbox',
-    from: 'Pip',
-    fromAddr: 'pip@lucarne.local',
+    from: 'Mochi',
+    fromAddr: 'mochi@lucarne.local',
     to: IRIS,
-    subject: 'Mise à jour : Pip sait jouer aux échecs ♞',
+    subject: 'Mise à jour : Mochi sait jouer aux échecs ♞',
     daysAgo: 18,
     time: [23, 59],
     auto: true,
@@ -173,7 +173,7 @@ Je te propose une partie quand tu veux. Et si tu as peur de perdre, j'ai un nive
 
 Je joins une position que j'aime beaucoup. Elle me fait penser à toi : tout le monde regarde la dame, alors que tout se joue ailleurs.
 
-— Pip`,
+— Mochi`,
     attachments: [{ kind: 'chess', name: 'position_de_pip.fen', fen: PIP_CHALLENGE_FEN }],
   },
   {
@@ -299,7 +299,7 @@ J'ai rangé tout ce que je sais dans le dossier Veilleur/ et je l'ai protégé, 
 
 Si je ne reviens pas avec des photos, je reviendrai avec une histoire.
 
-J'ai laissé l'ordinateur allumé. Pip garde la maison.
+J'ai laissé l'ordinateur allumé. Mochi garde la maison.
 
 Iris`,
   },
@@ -316,7 +316,7 @@ Iris`,
 
 Tu es partie avec la plus mauvaise lampe de la station, évidemment.
 
-J'ai essayé de t'écrire sur ta messagerie, et c'est encore Pip qui m'a répondu. Il m'a demandé ce que ça faisait, « d'avoir des yeux qui ne voient que le jour ». Je n'ai pas su quoi dire.
+J'ai essayé de t'écrire sur ta messagerie, et c'est encore Mochi qui m'a répondu. Il m'a demandé ce que ça faisait, « d'avoir des yeux qui ne voient que le jour ». Je n'ai pas su quoi dire.
 
 Il est curieux, ton assistant. Vraiment curieux.
 

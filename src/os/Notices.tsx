@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { useUI, type Notice } from './store';
 import { Glyph, PipAvatar } from './icons';
+import { creatureById } from '../world/creatures';
+import { creatureSVG } from '../world/genome';
 
 function NoticeCard({ n }: { n: Notice }) {
   const dismiss = useUI((s) => s.dismiss);
@@ -13,7 +15,9 @@ function NoticeCard({ n }: { n: Notice }) {
     <div className={`notice is-${n.icon ?? 'info'}`} role="status" aria-live="polite">
       <span className="notice-tape" aria-hidden="true" />
       <div className="notice-icon">
-        {n.icon === 'pip' ? <PipAvatar size={40} /> : n.icon === 'secret' ? <span className="notice-star"><Glyph name="star" size={22} /></span> : <span className="notice-glyph"><Glyph name={n.icon === 'mail' ? 'attach' : 'eye'} size={20} /></span>}
+        {n.icon === 'creature' && n.creature ? (
+          <span className="notice-creature" dangerouslySetInnerHTML={{ __html: creatureSVG(creatureById(n.creature)!, { animated: true, uid: 'nt' + n.id }) }} />
+        ) : n.icon === 'pip' ? <PipAvatar size={40} /> : n.icon === 'secret' ? <span className="notice-star"><Glyph name="star" size={22} /></span> : <span className="notice-glyph"><Glyph name={n.icon === 'mail' ? 'attach' : 'eye'} size={20} /></span>}
       </div>
       <div className="notice-main">
         <div className="notice-title">{n.title}</div>

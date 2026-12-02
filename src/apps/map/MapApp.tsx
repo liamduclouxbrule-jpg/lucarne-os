@@ -427,7 +427,10 @@ export default function MapApp({ props, win, setTitle }: AppProps) {
     } else setGotoMsg(`E ${p.e} · N ${p.n} : rien de notable ici.`);
   };
 
-  const selCreatures = sel ? CREATURES.filter((c) => c.habitat === sel) : [];
+  const discovered = useOS((s) => s.progress.discovered);
+  const allHere = sel ? CREATURES.filter((c) => c.habitat === sel) : [];
+  const selCreatures = allHere.filter((c) => discovered.includes(c.id));
+  const unknownHere = allHere.length - selCreatures.length;
   const note = sel ? NOTES.find((n) => n.region === sel) : null;
 
   return (
@@ -497,13 +500,19 @@ export default function MapApp({ props, win, setTitle }: AppProps) {
                 <p className="small">Un rocher abrupt que personne n’a jamais nommé. La balise perdue y a émis pendant six jours. Iris y est partie il y a trois jours…</p>
               ) : (
                 <>
-                  <div className="mp-label">{selCreatures.length} espèces y vivent</div>
+                  <div className="mp-label">{allHere.length} espèces y vivent · {selCreatures.length} découverte{selCreatures.length > 1 ? 's' : ''}</div>
                   <div className="mp-creatures">
                     {selCreatures.map((c) => (
                       <button key={c.id} className="mp-creature" onClick={() => openApp('bestiary', { creature: c.id })} disabled={!isAvailable('bestiary')} title={c.name}>
                         <span dangerouslySetInnerHTML={{ __html: creatureSVG(c, { uid: 'mp' + c.id }) }} />
                         <span>{c.name}</span>
                       </button>
+                    ))}
+                    {Array.from({ length: unknownHere }, (_, i) => (
+                      <span key={`u${i}`} className="mp-creature is-unknown" title="Pas encore observée">
+                        <span>?</span>
+                        <span>???</span>
+                      </span>
                     ))}
                   </div>
                   {note && (

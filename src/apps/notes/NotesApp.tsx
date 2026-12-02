@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { AppProps } from '../../os/apps';
 import { isAvailable, openApp } from '../../os/apps';
 import { useOS } from '../../os/store';
+import { discoverCreatures } from '../../os/discovery';
 import { Glyph } from '../../os/icons';
 import { useElementWidth } from '../../os/hooks';
 import { NOTES, MORSE, type Block, type Note } from '../../content/notes';
@@ -62,7 +63,7 @@ function PipPuzzleBlock() {
         <p className="muted small">Recopié de l'écran, au crayon, à 2 h du matin.</p>
         {solved ? (
           <div className="nt-fragment">
-            <span className="muted small">Pip a tenu parole :</span>
+            <span className="muted small">Mochi a tenu parole :</span>
             <strong>Fragment 1 : NOC</strong>
           </div>
         ) : (
@@ -174,6 +175,9 @@ export default function NotesApp({ props, win, setTitle }: AppProps) {
   useEffect(() => {
     if (!selected) return;
     useOS.getState().markRead('notesRead', selected.id);
+    // Les créatures croisées dans le carnet entrent dans le bestiaire
+    const ids = selected.blocks.flatMap((b) => (b.t === 'sketch' ? [b.creature] : 'text' in b ? [...b.text.matchAll(/\[\[([a-z]+)\]\]/g)].map((m) => m[1]) : b.t === 'list' ? b.items.flatMap((i) => [...i.matchAll(/\[\[([a-z]+)\]\]/g)].map((m) => m[1])) : []));
+    window.setTimeout(() => discoverCreatures(ids, 'carnet'), 900);
     setTitle(`Notes — ${selected.title}`);
   }, [selected, setTitle]);
 

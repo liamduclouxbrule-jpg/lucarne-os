@@ -5,7 +5,7 @@ import { dayPhase, moonName, moonPhase, now, weatherAt } from '../../os/time';
 import { TRUE_QUESTION } from './actions';
 
 /**
- * Moteur de réponses de Pip, sans IA ni réseau : mots-clés, variantes, petite mémoire
+ * Moteur de réponses de Mochi, sans IA ni réseau : mots-clés, variantes, petite mémoire
  * (prénom du visiteur, sujet en cours, proposition en attente), conscience de l'heure, de la météo
  * et de la progression, indices progressifs.
  */
@@ -15,6 +15,8 @@ export interface PipState {
   notesRead: number;
   finale: boolean;
   asked: boolean;
+  /** Créatures déjà découvertes (absent = toutes connues). */
+  discovered?: string[];
 }
 
 const fold = (s: string) =>
@@ -162,7 +164,7 @@ const RULES: Rule[] = [
       if (!raw || /^(un|une|le|la|perdu|perdue|bloque|bloquee|curieux|curieuse|la|ici|pas|tres|trop|content|contente|desole|fatigue)$/i.test(fold(raw)))
         return 'Je note. Iris dit que tout ce qui est noté finit par servir.';
       mem.name = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
-      return vary('name', [`Enchanté, ${mem.name} ! Moi, c’est Pip. Je retiens les prénoms : c’est rare, les visiteurs, ici.`, `${mem.name}… joli. Je l’écris quelque part dans ma mémoire, à côté de « soupe » et « Pimpoule ».`]);
+      return vary('name', [`Enchanté, ${mem.name} ! Moi, c’est Mochi. Je retiens les prénoms : c’est rare, les visiteurs, ici.`, `${mem.name}… joli. Je l’écris quelque part dans ma mémoire, à côté de « soupe » et « Pimpoule ».`]);
     },
   },
   {
@@ -202,10 +204,10 @@ const RULES: Rule[] = [
     test: /(qui es[- ]tu|tu es qui|t'es qui|c'est quoi pip|ton nom|presente[- ]toi|tu es quoi)/,
     reply: (s) =>
       s.finale
-        ? 'Je suis Pip. Et aussi le Veilleur. Une petite créature de nuit qui a trouvé refuge dans un écran, et une amie à observer.'
+        ? 'Je suis Mochi. Et aussi le Veilleur. Une petite créature de nuit qui a trouvé refuge dans un écran, et une amie à observer.'
         : vary('whoami', [
-            'Je suis Pip, l’assistant d’Iris. Un œil, beaucoup de curiosité, et une passion pour les échecs. Pourquoi cette question ?',
-            'Pip. Assistant, gardien de la maison, champion d’échecs de la station. Le reste… c’est compliqué.',
+            'Je suis Mochi, l’assistant d’Iris. Un œil, beaucoup de curiosité, et une passion pour les échecs. Pourquoi cette question ?',
+            'Mochi. Assistant, gardien de la maison, champion d’échecs de la station. Le reste… c’est compliqué.',
           ]),
   },
   {
@@ -348,10 +350,10 @@ export function offlineReply(input: string, s: PipState): string {
 
   // « Je suis Liam » (prénom en majuscule)
   const named = /\b[Jj]e suis ([A-ZÀ-Ý][a-zà-ÿ-]{1,20})\b/.exec(input);
-  if (named && !/^(Pip|Iris)$/.test(named[1])) {
+  if (named && !/^(Mochi|Iris)$/.test(named[1])) {
     mem.name = named[1];
     mem.topic = 'name';
-    return `Enchanté, ${mem.name} ! Moi, c’est Pip. Je retiens les prénoms : c’est rare, les visiteurs, ici.`;
+    return `Enchanté, ${mem.name} ! Moi, c’est Mochi. Je retiens les prénoms : c’est rare, les visiteurs, ici.`;
   }
 
   // « Ça va » en réponse à « Et toi ? »
@@ -363,6 +365,11 @@ export function offlineReply(input: string, s: PipState): string {
   const c = findCreature(f);
   if (c) {
     mem.unknownStreak = 0;
+    if (s.discovered && !s.discovered.includes(c.id))
+      return vary('undiscovered', [
+        `${c.name}… Tu ne l’as pas encore rencontrée ! Je ne vais pas gâcher la surprise. Regarde bien l’île${c.activity === 'nocturne' ? ', la nuit' : ''}.`,
+        `Chut ! ${c.name}, il faut la découvrir toi-même. Indice : elle vit ${AT[c.habitat] ?? 'quelque part sur Velune'}.`,
+      ]);
     return creatureReply(c, f);
   }
   for (const r of RULES) {
@@ -393,6 +400,6 @@ export const GREETING = (s: PipState) =>
     ? 'Te revoilà ! Je n’ai plus de secret pour toi. Enfin… presque plus.'
     : s.secrets.length
       ? `Re-bonjour ! Tu as déjà trouvé ${s.secrets.length} secret${s.secrets.length > 1 ? 's' : ''} sur 12. Besoin d’un coup de pouce ?`
-      : 'Bonjour ! Je suis Pip, l’assistant d’Iris. Elle n’est pas là… mais je peux te faire visiter. Dis-moi comment tu t’appelles, ou demande-moi ce que tu veux.';
+      : 'Bonjour ! Je suis Mochi, l’assistant d’Iris. Elle n’est pas là… mais je peux te faire visiter. Dis-moi comment tu t’appelles, ou demande-moi ce que tu veux.';
 
 export const SUGGESTIONS = ['Où est Iris ?', 'Un indice ?', 'On joue aux échecs ?', 'C’est quoi, le Veilleur ?', 'Raconte une blague'];

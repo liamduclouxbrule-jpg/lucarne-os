@@ -3,7 +3,7 @@ const out = process.argv[2];
 const b = await chromium.launch();
 for (const [name, vp, mobile] of [['desktop', { width: 1440, height: 900 }, false], ['mobile', { width: 390, height: 844 }, true]]) {
   const ctx = await b.newContext({ viewport: vp, isMobile: mobile, hasTouch: mobile });
-  await ctx.addInitScript(() => localStorage.setItem('lucarne:v1', JSON.stringify({ state: { bootSeen: true, progress: { fragments: ['NOC', 'TU'] }, secrets: ['puzzle', 'repair', 'radio'] }, version: 1 })));
+  await ctx.addInitScript(() => localStorage.setItem('lucarne:v1', JSON.stringify({ state: { bootSeen: true, progress: { welcomed: true, fragments: ['NOC', 'TU'] }, secrets: ['puzzle', 'repair', 'radio'] }, version: 1 })));
   const p = await ctx.newPage();
   await p.goto('http://localhost:4173/?heure=23:40');
   await p.waitForTimeout(1500);

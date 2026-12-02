@@ -1,11 +1,16 @@
 import { test, expect } from '@playwright/test';
 import { boot, openViaUI, trackErrors, isMobile } from './helpers';
 
-test('premier démarrage : séquence de boot puis bureau et notification de Pip', async ({ page }) => {
+test('premier démarrage : boot, visite guidée de Mochi, puis notification', async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto('/');
   await expect(page.locator('#boot')).toBeAttached();
   await expect(page.locator('.shell.is-ready')).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('.welcome')).toBeVisible();
+  for (let k = 0; k < 4; k++) await page.locator('.wl-next').click();
+  await expect(page.locator('.wl-next')).toHaveText('C’est parti !');
+  await page.locator('.wl-next').click();
+  await expect(page.locator('.welcome')).toHaveCount(0);
   await expect(page.locator('.notice').first()).toContainText('Iris n’est pas là', { timeout: 6000 });
   expect(errors).toEqual([]);
 });

@@ -23,9 +23,9 @@ interface Puzzle {
 }
 type Mode = 'play' | 'puzzle' | 'famous';
 const LEVELS: [Level, string, string][] = [
-  ['debutant', 'Débutant', 'Pip joue en regardant les nuages.'],
-  ['club', 'Club', 'Pip réfléchit un peu.'],
-  ['expert', 'Expert', 'Pip réfléchit vraiment (2,5 s par coup).'],
+  ['debutant', 'Débutant', 'Mochi joue en regardant les nuages.'],
+  ['club', 'Club', 'Mochi réfléchit un peu.'],
+  ['expert', 'Expert', 'Mochi réfléchit vraiment (2,5 s par coup).'],
 ];
 const ALL_PUZZLES = PUZZLES as Puzzle[];
 export const dailyIndex = (d = new Date()) => Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000) % ALL_PUZZLES.length);
@@ -60,7 +60,7 @@ export default function ChessApp({ props, win, setTitle, phone }: AppProps) {
   const [, bump] = useState(0);
   const rerender = useCallback(() => bump((v) => v + 1), []);
 
-  // --- Partie contre Pip -----------------------------------------------------
+  // --- Partie contre Mochi -----------------------------------------------------
   const game = useRef(new Game());
   const [level, setLevel] = useState<Level>('club');
   const [color, setColor] = useState<0 | 1>(0);
@@ -148,7 +148,7 @@ export default function ChessApp({ props, win, setTitle, phone }: AppProps) {
     rerender();
   };
 
-  // Pip joue quand c'est son tour
+  // Mochi joue quand c'est son tour
   useEffect(() => {
     if (mode !== 'play') return;
     const g = game.current;
@@ -200,7 +200,7 @@ export default function ChessApp({ props, win, setTitle, phone }: AppProps) {
 
   const exportPgn = () => {
     const g = game.current;
-    const names = { White: color === 0 ? 'Visiteur' : `Pip (${level})`, Black: color === 1 ? 'Visiteur' : `Pip (${level})` };
+    const names = { White: color === 0 ? 'Visiteur' : `Mochi (${level})`, Black: color === 1 ? 'Visiteur' : `Mochi (${level})` };
     const blob = new Blob([g.pgn(names)], { type: 'application/x-chess-pgn' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -250,7 +250,7 @@ export default function ChessApp({ props, win, setTitle, phone }: AppProps) {
       if (isPip) {
         useOS.getState().patchProgress((p) => ({ fragments: p.fragments.includes('NOC') ? p.fragments : [...p.fragments, 'NOC'] }));
         discover('puzzle');
-        useUI.getState().notify({ icon: 'pip', title: 'Pip', body: 'Bravo ! Promesse tenue : la première syllabe est « NOC ». Garde-la bien.', timeout: 9000 });
+        useUI.getState().notify({ icon: 'pip', title: 'Mochi', body: 'Bravo ! Promesse tenue : la première syllabe est « NOC ». Garde-la bien.', timeout: 9000 });
       } else useOS.getState().patchProgress((p) => ({ puzzlesSolved: p.puzzlesSolved.includes(puzzle.id) ? p.puzzlesSolved : [...p.puzzlesSolved, puzzle.id] }));
       return;
     }
@@ -352,7 +352,7 @@ export default function ChessApp({ props, win, setTitle, phone }: AppProps) {
   const famousGame = useMemo(() => new Game(famousStates[fPly].fen), [famousStates, fPly]);
 
   useEffect(() => {
-    setTitle(mode === 'play' ? 'Échecs — Partie contre Pip' : mode === 'puzzle' ? (isPip ? 'Échecs — Le problème de Pip' : 'Échecs — Problème du jour') : `Échecs — ${famous.title}`);
+    setTitle(mode === 'play' ? 'Échecs — Partie contre Mochi' : mode === 'puzzle' ? (isPip ? 'Échecs — Le problème de Mochi' : 'Échecs — Problème du jour') : `Échecs — ${famous.title}`);
   }, [mode, isPip, famous.title, setTitle]);
 
   // --- Rendu ----------------------------------------------------------------------
@@ -377,7 +377,7 @@ export default function ChessApp({ props, win, setTitle, phone }: AppProps) {
           <div className="ch-bubble">
             {thinking ? (
               <span className="ch-thinking">
-                Pip réfléchit<span>.</span>
+                Mochi réfléchit<span>.</span>
                 <span>.</span>
                 <span>.</span>
               </span>
@@ -394,7 +394,7 @@ export default function ChessApp({ props, win, setTitle, phone }: AppProps) {
         )}
         {setup || !g.moves.length ? (
           <div className="ch-setup">
-            <div className="ch-label">Niveau de Pip</div>
+            <div className="ch-label">Niveau de Mochi</div>
             <div className="ch-levels">
               {LEVELS.map(([id, label, desc]) => (
                 <button key={id} className={`ch-level${level === id ? ' is-on' : ''}`} onClick={() => setLevel(id)}>
@@ -464,11 +464,11 @@ export default function ChessApp({ props, win, setTitle, phone }: AppProps) {
     panel = puzzle && (
       <>
         <div className="ch-puzzle-head">
-          <div className="ch-label">{isPip ? 'Laissé par Pip dans les notes d’Iris' : `Problème du jour · n° ${pIdx + 1} / ${ALL_PUZZLES.length}`}</div>
+          <div className="ch-label">{isPip ? 'Laissé par Mochi dans les notes d’Iris' : `Problème du jour · n° ${pIdx + 1} / ${ALL_PUZZLES.length}`}</div>
           <h3 className="title-font">
             {attackerSide === 0 ? 'Les blancs' : 'Les noirs'} jouent et font mat en {puzzle.n}
           </h3>
-          {!isPip && <p className="muted small">Généré hors ligne par le moteur de Pip : solution unique vérifiée.</p>}
+          {!isPip && <p className="muted small">Généré hors ligne par le moteur de Mochi : solution unique vérifiée.</p>}
         </div>
         <div className={`ch-status is-${pStatus}`} role="status">
           {pStatus === 'playing' && (pg && pg.moves.length ? 'Bien ! Continue…' : 'À toi de jouer.')}

@@ -112,6 +112,17 @@ const creaturePx = (c: Creature) => {
   return clamp(22 + 8.5 * Math.log2(Math.max(c.size, 3) / 4), 24, 60);
 };
 
+const RARITY_WEIGHT: Record<string, number> = { commune: 6, 'peu commune': 3, rare: 1.2, légendaire: 0.3, unique: 0 };
+function weightedPick(list: Creature[], r: Rng): Creature {
+  const total = list.reduce((a, c) => a + RARITY_WEIGHT[c.rarity], 0);
+  let x = r() * total;
+  for (const c of list) {
+    x -= RARITY_WEIGHT[c.rarity];
+    if (x <= 0) return c;
+  }
+  return list[list.length - 1];
+}
+
 function activeNow(c: Creature, phase: 'night' | 'twilight' | 'day'): boolean {
   if (c.activity === 'nocturne') return phase === 'night';
   if (c.activity === 'diurne') return phase !== 'night';
@@ -154,6 +165,8 @@ export class IslandScene {
   private rare: Inst | null = null;
   private rareTimer = 6;
   private dirty = true;
+  private phaseName: 'night' | 'twilight' | 'day' = 'day';
+  private rotateTimer = 25;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -167,6 +180,17 @@ export class IslandScene {
     this.lowPower = (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 4 || opts.layout === 'phone';
     this.glowSprite = this.makeGlow();
     this.resize();
+  }
+
+  /** Parallaxe : position du pointeur normalisée (-1..1). */
+  private target = { x: 0, y: 0 };
+  private par = { x: 0, y: 0 };
+  private motes: { x: number; y: number; vx: number; vy: number; r: number; ph: number }[] = [];
+  private flock: { x: number; y: number; dir: number; n: number; t: number } | null = null;
+  private flockTimer = 8;
+
+  pointer(nx: number, ny: number) {
+    this.target = { x: Math.max(-1, Math.min(1, nx)), y: Math.max(-1, Math.min(1, ny)) };
   }
 
   setOptions(o: Partial<SceneOptions>) {
@@ -762,13 +786,18 @@ export class IslandScene {
   }
 
   private spawnCreatures(phase: 'night' | 'twilight' | 'day') {
+    this.phaseName = phase;
     const r = this.rng;
     const pool = CREATURES.filter((c) => activeNow(c, phase) && c.id !== RARE_NIGHT_ID);
     const want = { land: this.lowPower ? 4 : 6, air: this.lowPower ? 3 : 4, sea: this.lowPower ? 2 : 3 };
     const chosen: Creature[] = [];
     for (const zone of ['land', 'air', 'sea'] as const) {
-      const zp = pool.filter((c) => c.zone === zone).sort(() => r() - 0.5);
-      chosen.push(...zp.slice(0, want[zone]));
+      const zp = pool.filter((c) => c.zone === zone);
+      for (let k = 0; k < want[zone] && zp.length; k++) {
+        const c = weightedPick(zp, r);
+        chosen.push(c);
+        zp.splice(zp.indexOf(c), 1);
+      }
     }
     const scale = this.opts.layout === 'phone' ? 0.85 : 1;
     this.inst = chosen.map((c) => this.makeInst(c, scale));
@@ -858,7 +887,14 @@ export class IslandScene {
 
     const { ctx, W, H, horizon, env: e, t } = this;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.drawImage(this.sky, 0, 0, W, this.sky.height / this.dpr);
+    if (this.opts.layout === 'phone') this.target = { x: Math.sin(this.t * 0.12) * 0.5, y: Math.sin(this.t * 0.09) * 0.3 };
+    const ease = Math.min(1, dt * 2.5);
+    this.par.x += (this.target.x - this.par.x) * ease;
+    this.par.y += (this.target.y - this.par.y) * ease;
+    const px = this.opts.reducedMotion ? 0 : this.par.x;
+    const py = this.opts.reducedMotion ? 0 : this.par.y;
+    ctx.drawImage(this.sky, -6 - px * 6, -4 - py * 3, W + 12, this.sky.height / this.dpr + 8);
+    if (this.env.sun.visible && this.env.weather.cloud < 0.8) this.drawRays(ctx, px);
 
     // Étoiles scintillantes
     const starA = clamp((e.nf - 0.35) * 1.6) * (1 - e.weather.cloud * 0.75);
@@ -898,13 +934,15 @@ export class IslandScene {
       if (wdir > 0 && c.x > W + 10) c.x = -c.w - 10;
       if (wdir < 0 && c.x < -c.w - 10) c.x = W + 10;
       ctx.globalAlpha = 0.55 + e.weather.cloud * 0.45;
-      ctx.drawImage(c.c, c.x, c.y, c.w, c.w * 0.42);
+      ctx.drawImage(c.c, c.x - px * 14, c.y - py * 6, c.w, c.w * 0.42);
     }
     ctx.globalAlpha = 1;
 
     // Le Veilleur se lève derrière l'île
     if (this.opts.veilleur > 0) this.drawVeilleur(ctx);
-    ctx.drawImage(this.land, 0, 0, W, H);
+    this.updateFlock(dt, ctx, px);
+    ctx.drawImage(this.land, -14 - px * 14, -6 - py * 6, W + 28, H + 12);
+    this.drawFoam(ctx, px);
 
     // Faisceau du phare
     if (e.nf > 0.45) this.drawBeam(ctx);
@@ -914,10 +952,14 @@ export class IslandScene {
 
     // Créatures
     this.updateCreatures(dt);
+    this.rotateTimer -= dt;
+    if (this.rotateTimer <= 0) this.rotate();
     for (const k of this.inst) if (k.c.zone === 'sea') this.drawInst(ctx, k);
     for (const k of this.inst) if (k.c.zone === 'land') this.drawInst(ctx, k);
     for (const k of this.inst) if (k.c.zone === 'air') this.drawInst(ctx, k);
     this.updateRare(dt, ctx);
+
+    this.drawMotes(ctx, dt);
 
     // Lucioles
     if (this.flies.length) {
@@ -974,6 +1016,117 @@ export class IslandScene {
       }
     }
 
+  }
+
+  /** Rayons de soleil : éventails de lumière qui tournent lentement. */
+  private drawRays(ctx: CanvasRenderingContext2D, px: number) {
+    const { sun, df, weather } = this.env;
+    const sx = sun.x - px * 6;
+    const sy = sun.y;
+    const len = Math.max(this.W, this.H) * 0.9;
+    const base = (0.05 + df * 0.05) * (1 - weather.cloud);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * 0.15 + (i / 7) * Math.PI * 0.7 + Math.sin(this.t * 0.05 + i * 1.7) * 0.06;
+      const w = 0.035 + 0.02 * Math.sin(this.t * 0.3 + i);
+      const g = ctx.createRadialGradient(sx, sy, 10, sx, sy, len);
+      const alpha = base * (0.6 + 0.4 * Math.sin(this.t * 0.4 + i * 2.1));
+      g.addColorStop(0, `rgba(255,240,200,${alpha})`);
+      g.addColorStop(1, 'rgba(255,240,200,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + Math.cos(a - w) * len, sy + Math.sin(a - w) * len);
+      ctx.lineTo(sx + Math.cos(a + w) * len, sy + Math.sin(a + w) * len);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** Pollen le jour, poussière dorée au crépuscule : de petites particules qui flottent. */
+  private drawMotes(ctx: CanvasRenderingContext2D, dt: number) {
+    const { nf, df } = this.env;
+    const want = nf > 0.7 ? 0 : this.lowPower ? 18 : 40;
+    while (this.motes.length < want)
+      this.motes.push({ x: Math.random() * this.W, y: this.horizon * (0.55 + Math.random() * 0.55), vx: 4 + Math.random() * 10, vy: -2 + Math.random() * 4, r: 0.6 + Math.random() * 1.2, ph: Math.random() * 6.28 });
+    if (this.motes.length > want) this.motes.length = want;
+    if (!want) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const col = df > 0.3 ? '255,210,140' : '255,236,170';
+    for (const m of this.motes) {
+      m.ph += dt;
+      m.x += (m.vx + Math.sin(m.ph * 0.7) * 6) * dt;
+      m.y += (m.vy + Math.cos(m.ph * 0.9) * 4) * dt;
+      if (m.x > this.W + 10) m.x = -10;
+      if (m.y < this.horizon * 0.45 || m.y > this.H) m.y = this.horizon * (0.55 + Math.random() * 0.55);
+      ctx.fillStyle = `rgba(${col},${0.12 + 0.28 * Math.max(0, Math.sin(m.ph * 1.6))})`;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** Un vol d'oiseaux lointains en V traverse le ciel de temps en temps. */
+  private updateFlock(dt: number, ctx: CanvasRenderingContext2D, px: number) {
+    if (this.env.nf > 0.6 || this.env.weather.rain > 0.5) return;
+    if (!this.flock) {
+      this.flockTimer -= dt;
+      if (this.flockTimer > 0) return;
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      this.flock = { x: dir > 0 ? -80 : this.W + 80, y: this.horizon * (0.15 + Math.random() * 0.3), dir, n: 5 + Math.floor(Math.random() * 6), t: 0 };
+    }
+    const f = this.flock;
+    f.t += dt;
+    f.x += f.dir * 34 * dt;
+    ctx.save();
+    ctx.strokeStyle = this.env.nf > 0.3 ? 'rgba(30,30,50,0.7)' : 'rgba(40,50,70,0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < f.n; i++) {
+      const row = Math.ceil(i / 2);
+      const side = i % 2 ? 1 : -1;
+      const bx = f.x - f.dir * row * 14 - px * 10;
+      const by = f.y + side * row * 8 + Math.sin(f.t * 2 + i) * 1.5;
+      const flap = Math.sin(f.t * 9 + i * 0.8) * 3;
+      ctx.beginPath();
+      ctx.moveTo(bx - 5, by - flap);
+      ctx.quadraticCurveTo(bx - 2, by - 1, bx, by);
+      ctx.quadraticCurveTo(bx + 2, by - 1, bx + 5, by - flap);
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (f.x < -160 || f.x > this.W + 160) {
+      this.flock = null;
+      this.flockTimer = 20 + Math.random() * 25;
+    }
+  }
+
+  /** Écume au pied de l'île : de fines lignes claires qui vont et viennent. */
+  private drawFoam(ctx: CanvasRenderingContext2D, px: number) {
+    const [a, b] = this.landSpan;
+    if (b <= a) return;
+    const y = this.horizon + 2;
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,255,255,${0.35 - this.env.nf * 0.2})`;
+    ctx.lineWidth = 1.2;
+    for (let k = 0; k < 3; k++) {
+      const phase = this.t * 0.8 + k * 2.1;
+      const off = Math.sin(phase) * 4 + k * 3;
+      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(phase);
+      ctx.beginPath();
+      for (let x = a - 20; x <= b + 20; x += 18) {
+        const yy = y + off + Math.sin(x * 0.05 + this.t * 1.5 + k) * 1.2;
+        const sx = x - px * 14;
+        ctx.moveTo(sx, yy);
+        ctx.lineTo(sx + 9, yy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   private drawAurora(ctx: CanvasRenderingContext2D) {
@@ -1082,10 +1235,26 @@ export class IslandScene {
     }
   }
 
+  /** Remplace de temps en temps une créature par une autre : l'île change, on découvre de nouvelles espèces. */
+  private rotate() {
+    this.rotateTimer = 22 + this.rng() * 18;
+    const candidates = this.inst.filter((k) => k.c.zone !== 'sea' || k.state === 'under');
+    if (!candidates.length) return;
+    const old = candidates[Math.floor(this.rng() * candidates.length)];
+    const shown = new Set(this.inst.map((k) => k.c.id));
+    const pool = CREATURES.filter((c) => c.zone === old.c.zone && activeNow(c, this.phaseName) && !shown.has(c.id) && c.id !== RARE_NIGHT_ID);
+    if (!pool.length) return;
+    const fresh = this.makeInst(weightedPick(pool, this.rng), this.opts.layout === 'phone' ? 0.85 : 1);
+    if (fresh.c.zone === 'air') fresh.x = fresh.dir > 0 ? -fresh.size - 10 : this.W + 10;
+    fresh.alpha = 0;
+    this.inst[this.inst.indexOf(old)] = fresh;
+  }
+
   private updateCreatures(dt: number) {
     const r = this.rng;
     for (const k of this.inst) {
       k.phase += dt;
+      if (k.alpha < 1 && !(k.c.kind === 'floater' && k.c.zone === 'sea')) k.alpha = Math.min(1, k.alpha + dt * 0.8);
       if (k.c.zone === 'land') {
         k.timer -= dt;
         if (k.timer <= 0) {

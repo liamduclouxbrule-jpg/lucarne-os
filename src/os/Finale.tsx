@@ -14,9 +14,9 @@ const LINES = [
   'Cinq yeux s’ouvrent dans la nuit. Ils te regardent — avec curiosité, pas avec crainte.',
 ];
 
-/** La finale : le Veilleur apparaît sur l'île, et Pip avoue. */
+/** La finale : le Veilleur apparaît sur l'île, et Mochi avoue. */
 export default function Finale() {
-  const [step, setStep] = useState(0); // 0..LINES.length = lignes, LINES.length+1 = Pip, +2 = carte finale
+  const [step, setStep] = useState(0); // 0..LINES.length = lignes, LINES.length+1 = Mochi, +2 = carte finale
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const raf = useRef(0);
 
@@ -75,7 +75,7 @@ export default function Finale() {
         <div className="fn-pip">
           <PipAvatar size={64} awake />
           <div className="fn-bubble">
-            <strong>Pip</strong>
+            <strong>Mochi</strong>
             <p>C’était moi. Depuis le début.</p>
             <p>Je suis arrivé une nuit de pluie, par le câble de la balise. L’écran d’Iris était la seule lumière allumée. Je m’y suis glissé pour me réchauffer… et je suis resté, pour la regarder vivre.</p>
             <p>Merci d’avoir regardé, toi aussi.</p>
@@ -89,7 +89,7 @@ export default function Finale() {
           <p className="small">Ici vit ce que l’on n’a pas encore vu. Il a choisi l’écran d’Iris comme fenêtre sur le monde.</p>
           <div className="fn-actions">
             <button className="btn btn-primary" onClick={() => close(() => openPath(`${HOME}/Veilleur/lettre_de_pip.txt`))}>
-              Lire la lettre de Pip
+              Lire la lettre de Mochi
             </button>
             <button className="btn" onClick={() => close(() => openApp('bestiary', { creature: 'veilleur' }))}>
               Voir sa fiche

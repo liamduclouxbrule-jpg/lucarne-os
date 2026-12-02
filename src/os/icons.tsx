@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { AppId } from './appIds';
 
 /**
@@ -16,44 +17,90 @@ function Tile({ bg, children, label }: { bg: string; children: React.ReactNode; 
   );
 }
 
-export function PipAvatar({ size = 40, awake = false }: { size?: number; awake?: boolean }) {
+/** Le slime original de Lucarne : gelée menthe translucide, un grand œil, une pousse, un cœur ambré. */
+function SlimeBody({ uid, awake }: { uid: string; awake: boolean }) {
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} className="pip-avatar" aria-hidden="true">
+    <>
       <defs>
-        <radialGradient id="pipb" cx=".45" cy=".35">
-          <stop offset="0" stopColor="#4a5d96" />
-          <stop offset="1" stopColor="#1d2547" />
+        <radialGradient id={`${uid}b`} cx=".38" cy=".3" r=".8">
+          <stop offset="0" stopColor="#e9fff6" />
+          <stop offset=".45" stopColor="#9eeccf" />
+          <stop offset="1" stopColor="#47b896" />
+        </radialGradient>
+        <radialGradient id={`${uid}c`}>
+          <stop offset="0" stopColor="#fff2b8" />
+          <stop offset=".5" stopColor="#ffb347" stopOpacity=".9" />
+          <stop offset="1" stopColor="#ffb347" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <circle cx="24" cy="26" r="20" fill="#ffcf5a" opacity=".18" />
-      <path d="M12 14 L10 5 L18 11 Z M36 14 L38 5 L30 11 Z" fill="#1d2547" {...s} strokeWidth={1.8} />
-      <path d="M24 6 C36 6 42 15 42 26 C42 36 35 43 24 43 C13 43 6 36 6 26 C6 15 12 6 24 6Z" fill="url(#pipb)" {...s} />
-      <g className="pip-eye">
-        <circle cx="24" cy="24" r="9" fill="#fff6d8" {...s} strokeWidth={1.8} />
-        <circle cx="25" cy="25" r="5" fill="#ffb347" />
-        <circle cx="25.5" cy="25.5" r="2.2" fill={INK} />
-        <circle cx="22.5" cy="21.5" r="1.6" fill="#fff" />
-      </g>
-      {awake ? (
-        <g>
-          {[
-            [13, 33],
-            [35, 33],
-            [16, 15],
-            [32, 15],
+      <ellipse cx="24" cy="44.5" rx="15" ry="2.4" fill="#0b3a2e" opacity=".18" />
+      <g className="mochi-body">
+        <path d="M27 9 q2 -6 7 -6 q-1 5 -7 6Z" fill="#6cbf4a" stroke={INK} strokeWidth="1.4" strokeLinejoin="round" />
+        <path d="M24 9 q1 -3 3 -1" fill="none" stroke={INK} strokeWidth="1.4" strokeLinecap="round" />
+        <path d="M24 9 C35 9 43 20 43 32 C43 37 41 39 38 40 C36 43 33 41 31 43 C28 45 26 42 24 43 C21 44 19 42 16 43 C13 43 12 41 10 40 C6 39 5 36 5 32 C5 20 13 9 24 9Z" fill={`url(#${uid}b)`} stroke={INK} strokeWidth="2" strokeLinejoin="round" opacity=".97" />
+        <ellipse cx="15" cy="17" rx="4.5" ry="2.6" transform="rotate(-35 15 17)" fill="#fff" opacity=".75" />
+        <circle cx="12" cy="22" r="1.3" fill="#fff" opacity=".7" />
+        <circle cx="31" cy="35" r="5.5" fill={`url(#${uid}c)`} className="mochi-core" />
+        <g className="pip-eye">
+          <circle cx="24" cy="25" r="7.5" fill="#fffdf4" stroke={INK} strokeWidth="1.8" />
+          <circle cx="25" cy="25.8" r="4.4" fill="#2d6f8f" />
+          <circle cx="25.4" cy="26.2" r="2.1" fill={INK} />
+          <circle cx="22.8" cy="23" r="1.5" fill="#fff" />
+        </g>
+        <ellipse cx="13.5" cy="31" rx="3" ry="1.7" fill="#ff8fa3" opacity=".55" />
+        <ellipse cx="34.5" cy="31" rx="3" ry="1.7" fill="#ff8fa3" opacity=".55" />
+        <path d="M21.5 34 q1.2 1.4 2.5 0 q1.3 1.4 2.5 0" fill="none" stroke={INK} strokeWidth="1.4" strokeLinecap="round" />
+        {awake &&
+          [
+            [13, 24],
+            [35, 24],
+            [17, 15],
+            [31, 15],
           ].map(([x, y]) => (
             <g key={`${x}${y}`}>
-              <circle cx={x} cy={y} r="3" fill="#fff6d8" stroke={INK} strokeWidth="1.2" />
-              <circle cx={x + 0.4} cy={y + 0.4} r="1.5" fill="#ffb347" />
+              <circle cx={x} cy={y} r="2.6" fill="#fff6d8" stroke={INK} strokeWidth="1.1" />
+              <circle cx={x + 0.3} cy={y + 0.3} r="1.3" fill="#ffb347" />
             </g>
           ))}
-        </g>
-      ) : (
-        <g stroke={INK} strokeWidth="1.3" strokeLinecap="round" opacity=".55">
-          <path d="M11 33 q2 1.5 4 0 M33 33 q2 1.5 4 0 M14 15 q2 1.5 4 0 M30 15 q2 1.5 4 0" fill="none" />
-        </g>
-      )}
-      <path d="M20 35 q4 3 8 0" fill="none" stroke="#ffcf5a" strokeWidth="1.6" strokeLinecap="round" />
+      </g>
+    </>
+  );
+}
+
+/** Forme humaine rarissime : un enfant en capuche de gelée (sa « pousse » et son cœur ambré trahissent qui il est). */
+export function MochiHuman({ size = 40 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className="pip-avatar is-human" aria-hidden="true">
+      <ellipse cx="24" cy="45" rx="12" ry="2" fill="#0b3a2e" opacity=".18" />
+      <path d="M13 46 q0 -11 11 -11 q11 0 11 11Z" fill="#6fd2b1" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
+      <circle cx="24" cy="40" r="2.3" fill="#ffb347" className="mochi-core" />
+      <path d="M24 5 C34 5 39 13 39 22 C39 30 33 35 24 35 C15 35 9 30 9 22 C9 13 14 5 24 5Z" fill="#9eeccf" stroke={INK} strokeWidth="1.8" />
+      <path d="M27 6 q2 -5 6 -5 q-1 4 -6 5Z" fill="#6cbf4a" stroke={INK} strokeWidth="1.2" />
+      <path d="M13.5 24 C13.5 16 18 12 24 12 C30 12 34.5 16 34.5 24 C34.5 30 30 33 24 33 C18 33 13.5 30 13.5 24Z" fill="#ffe2cc" stroke={INK} strokeWidth="1.4" />
+      <path d="M14 20 q5 -6 10 -2 q4 -5 10 2 q-3 -7 -10 -7 q-7 0 -10 7Z" fill="#2f6b5a" />
+      <g className="pip-eye">
+        <circle cx="20" cy="24" r="1.8" fill={INK} />
+        <circle cx="28" cy="24" r="1.8" fill={INK} />
+        <circle cx="19.5" cy="23.4" r=".6" fill="#fff" />
+        <circle cx="27.5" cy="23.4" r=".6" fill="#fff" />
+      </g>
+      <ellipse cx="17.5" cy="27.5" rx="2" ry="1.1" fill="#ff8fa3" opacity=".6" />
+      <ellipse cx="30.5" cy="27.5" rx="2" ry="1.1" fill="#ff8fa3" opacity=".6" />
+      <path d="M22.5 29 q1.5 1.3 3 0" fill="none" stroke={INK} strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Une chance sur 25, une fois par visite : Mochi apparaît sous sa forme humaine. */
+export const HUMAN_FORM = typeof window !== 'undefined' && Math.random() < 0.04;
+
+let avatarSeq = 0;
+export function PipAvatar({ size = 40, awake = false, human = HUMAN_FORM }: { size?: number; awake?: boolean; human?: boolean }) {
+  const [uid] = useState(() => `mo${(avatarSeq++).toString(36)}`);
+  if (human && !awake) return <MochiHuman size={size} />;
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className="pip-avatar" aria-hidden="true">
+      <SlimeBody uid={uid} awake={awake} />
     </svg>
   );
 }
@@ -122,8 +169,8 @@ const ICONS: Record<AppId, () => React.ReactElement> = {
   ),
   pip: () => (
     <svg viewBox="0 0 48 48" className="app-icon-svg" aria-hidden="true">
-      <rect x="2" y="2" width="44" height="44" rx="13" fill="#1d2547" {...s} />
-      <g transform="translate(5 5) scale(.8)">
+      <rect x="2" y="2" width="44" height="44" rx="13" fill="#1f4d5a" {...s} />
+      <g transform="translate(4 3) scale(.83)">
         <PipGlyph />
       </g>
     </svg>
@@ -163,16 +210,7 @@ const ICONS: Record<AppId, () => React.ReactElement> = {
 };
 
 function PipGlyph() {
-  return (
-    <g>
-      <path d="M12 14 L10 5 L18 11 Z M36 14 L38 5 L30 11 Z" fill="#3b4a7a" {...s} strokeWidth={1.8} />
-      <path d="M24 6 C36 6 42 15 42 26 C42 36 35 43 24 43 C13 43 6 36 6 26 C6 15 12 6 24 6Z" fill="#3b4a7a" {...s} />
-      <circle cx="24" cy="24" r="9" fill="#fff6d8" {...s} strokeWidth={1.8} />
-      <circle cx="25" cy="25" r="5" fill="#ffb347" />
-      <circle cx="25.5" cy="25.5" r="2.2" fill={INK} />
-      <circle cx="22.5" cy="21.5" r="1.6" fill="#fff" />
-    </g>
-  );
+  return <SlimeBody uid="moicon" awake={false} />;
 }
 
 export function AppIcon({ app }: { app: AppId }) {
@@ -220,6 +258,8 @@ export function Glyph({ name, size = 16 }: { name: string; size?: number }) {
     attach: <path d="M14 8 l-5 5 a2 2 0 0 1 -3 -3 l6 -6 a3.5 3.5 0 0 1 5 5 l-6 6" {...p} />,
     reply: <path d="M8 5 L3 10 L8 15 M3 10 h8 a6 6 0 0 1 6 6" {...p} />,
     home: <path d="M3 10 L10 3 L17 10 M5 8 v9 h10 V8" {...p} />,
+    music: <path d="M8 15 V4 l8 -2 v11 M8 15 a2.5 2.5 0 1 1 -.01 0 M16 13 a2.5 2.5 0 1 1 -.01 0" {...p} />,
+    musicoff: <path d="M8 15 V4 l8 -2 v11 M8 15 a2.5 2.5 0 1 1 -.01 0 M16 13 a2.5 2.5 0 1 1 -.01 0 M3 3 L17 17" {...p} />,
   };
   return (
     <svg viewBox="0 0 20 20" width={size} height={size} aria-hidden="true" className="glyph">

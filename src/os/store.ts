@@ -30,6 +30,8 @@ export interface Settings {
   theme: 'auto' | 'light' | 'dark';
   motion: 'auto' | 'reduce';
   showHidden: boolean;
+  music: boolean;
+  musicVolume: number;
 }
 
 export interface UserFile {
@@ -51,6 +53,10 @@ export interface Progress {
   puzzlesSolved: string[];
   repaired: boolean;
   pipAsked: boolean;
+  /** Créatures découvertes (visibles dans le bestiaire). */
+  discovered: string[];
+  /** Visite guidée de Mochi déjà vue. */
+  welcomed: boolean;
 }
 
 export interface OSState {
@@ -97,9 +103,11 @@ export const initialProgress = (): Progress => ({
   puzzlesSolved: [],
   repaired: false,
   pipAsked: false,
+  discovered: ['pimpoule', 'goeminet', 'crabelin'],
+  welcomed: false,
 });
 
-const initialSettings = (): Settings => ({ sound: true, theme: 'auto', motion: 'auto', showHidden: false });
+const initialSettings = (): Settings => ({ sound: true, theme: 'auto', motion: 'auto', showHidden: false, music: true, musicVolume: 0.5 });
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 const today = () => new Date().toISOString().slice(0, 10);
@@ -253,7 +261,8 @@ export interface Notice {
   id: string;
   title: string;
   body?: string;
-  icon?: 'pip' | 'secret' | 'mail' | 'info' | 'chess';
+  icon?: 'pip' | 'secret' | 'mail' | 'info' | 'chess' | 'creature';
+  creature?: string;
   actions?: { label: string; run: () => void; primary?: boolean }[];
   timeout?: number;
 }

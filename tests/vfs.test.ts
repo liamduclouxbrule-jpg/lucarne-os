@@ -36,7 +36,7 @@ describe('système de fichiers virtuel', () => {
     const f = getNode(root, '~/.balise_perdue.txt')!;
     expect(f.text).toContain(`E ${SECRET_GRID.e} · N ${SECRET_GRID.n}`);
   });
-  it('la lettre de Pip n’apparaît qu’après la finale', () => {
+  it('la lettre de Mochi n’apparaît qu’après la finale', () => {
     expect(getNode(root, '~/Veilleur/lettre_de_pip.txt')).toBeNull();
     const after = buildTree({ userFiles: [], finale: true });
     expect(getNode(after, '~/Veilleur/lettre_de_pip.txt')?.text).toContain('C’était moi'.replace('’', "'"));

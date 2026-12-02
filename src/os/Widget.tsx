@@ -5,6 +5,8 @@ import { CREATURES } from '../world/creatures';
 import { creatureSVG } from '../world/genome';
 import { Glyph } from './icons';
 import { openApp } from './apps';
+import { useOS } from './store';
+import { discoverCreatures } from './discovery';
 
 export function MoonIcon({ phase, size = 18 }: { phase: number; size?: number }) {
   const k = Math.cos(2 * Math.PI * phase);
@@ -38,7 +40,8 @@ export function VeluneWidget({ compact = false }: { compact?: boolean }) {
     for (const ch of dayKey) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return active[h % active.length];
   }, [dayKey, phase]);
-  const svg = useMemo(() => creatureSVG(species, { animated: true, uid: 'wdg' }), [species]);
+  const known = useOS((s) => s.progress.discovered.includes(species.id));
+  const svg = useMemo(() => creatureSVG(species, { animated: known, silhouette: !known, uid: 'wdg' }), [species, known]);
   const phaseLabel = { night: 'Nuit', dawn: 'Aube', day: 'Jour', dusk: 'Crépuscule' }[phase];
 
   return (
@@ -63,12 +66,12 @@ export function VeluneWidget({ compact = false }: { compact?: boolean }) {
           )}
         </div>
       </div>
-      <button className="vw-species" onClick={() => openApp('bestiary', { creature: species.id })}>
+      <button className="vw-species" onClick={() => (discoverCreatures([species.id], 'widget').length ? undefined : openApp('bestiary', { creature: species.id }))}>
         <span className="vw-species-art" dangerouslySetInnerHTML={{ __html: svg }} />
         <span className="vw-species-txt">
           <span className="vw-kicker">Espèce du jour</span>
-          <span className="vw-species-name title-font">{species.name}</span>
-          <span className="vw-species-latin">{species.latin}</span>
+          <span className="vw-species-name title-font">{known ? species.name : 'Espèce mystère'}</span>
+          <span className="vw-species-latin">{known ? species.latin : 'Touche pour l’observer'}</span>
         </span>
       </button>
     </aside>

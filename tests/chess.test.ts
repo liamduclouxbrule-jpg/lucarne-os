@@ -36,7 +36,7 @@ describe('règles du jeu', () => {
   });
   it('PGN exporté avec en-têtes et résultat', () => {
     const g = Game.fromUci(START_FEN, ['f2f3', 'e7e5', 'g2g4', 'd8h4']);
-    const pgn = g.pgn({ White: 'Visiteur', Black: 'Pip' });
+    const pgn = g.pgn({ White: 'Visiteur', Black: 'Mochi' });
     expect(pgn).toContain('[White "Visiteur"]');
     expect(pgn).toContain('1. f3 e5 2. g4 Qh4# 0-1');
   });

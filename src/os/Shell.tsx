@@ -7,9 +7,11 @@ import { useOS, useUI } from './store';
 import { isDarkTheme } from './time';
 import { isAvailable, openApp } from './apps';
 import { sfx } from './sound';
+import { setMusicVolume, startMusic, stopMusic } from './music';
 
 const BOOT_MS = 2300;
 const Finale = lazy(() => import('./Finale'));
+const Welcome = lazy(() => import('./Welcome'));
 
 function useTheme() {
   const pref = useOS((s) => s.settings.theme);
@@ -63,8 +65,9 @@ function useBoot(): boolean {
 }
 
 function usePipGreeting(ready: boolean) {
+  const welcomed = useOS((s) => s.progress.welcomed);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !welcomed) return;
     // Lien partagé d'une tier list : on l'ouvre directement
     const tl = /[#&]tl=([A-Za-z0-9-]*)/.exec(location.hash);
     if (tl && isAvailable('bestiary')) {
@@ -77,7 +80,7 @@ function usePipGreeting(ready: boolean) {
       sfx('notify');
       useUI.getState().notify({
         icon: 'pip',
-        title: 'Pip',
+        title: 'Mochi',
         body: returning ? 'Re-bonjour ! Iris n’est toujours pas rentrée… On continue de fouiller ?' : 'Iris n’est pas là… Tu veux jeter un œil ?',
         actions: isAvailable('pip')
           ? [
@@ -89,7 +92,31 @@ function usePipGreeting(ready: boolean) {
       });
     }, 2000);
     return () => window.clearTimeout(t);
-  }, [ready]);
+  }, [ready, welcomed]);
+}
+
+/** Musique de fond : démarre au premier geste (règle des navigateurs), suit le réglage. */
+function useMusic() {
+  const on = useOS((s) => s.settings.music && s.settings.sound);
+  const vol = useOS((s) => s.settings.musicVolume);
+  const welcomed = useOS((s) => s.progress.welcomed);
+  useEffect(() => setMusicVolume(vol), [vol]);
+  useEffect(() => {
+    if (!on || !welcomed) {
+      stopMusic();
+      return;
+    }
+    if (startMusic()) return;
+    const go = () => {
+      if (startMusic()) window.removeEventListener('pointerdown', go);
+    };
+    window.addEventListener('pointerdown', go);
+    window.addEventListener('keydown', go);
+    return () => {
+      window.removeEventListener('pointerdown', go);
+      window.removeEventListener('keydown', go);
+    };
+  }, [on, welcomed]);
 }
 
 export function Shell() {
@@ -97,11 +124,18 @@ export function Shell() {
   const booted = useBoot();
   const phone = useIsPhone();
   usePipGreeting(booted);
+  useMusic();
   const finale = useUI((s) => s.finaleActive);
+  const welcomed = useOS((s) => s.progress.welcomed);
   return (
     <div className={`shell${booted ? ' is-ready' : ''}${finale ? ' is-finale' : ''}`}>
       <Wallpaper layout={phone ? 'phone' : 'desktop'} />
       {phone ? <Phone /> : <Desktop />}
+      {booted && !welcomed && !finale && (
+        <Suspense fallback={null}>
+          <Welcome />
+        </Suspense>
+      )}
       {finale && (
         <Suspense fallback={null}>
           <Finale />

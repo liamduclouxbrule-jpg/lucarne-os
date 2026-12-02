@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { boot, openViaUI, trackErrors, isMobile } from './helpers';
 
-test('Pip hors ligne répond, agit sur l’OS et garde son secret', async ({ page }) => {
+test('Mochi hors ligne répond, agit sur l’OS et garde son secret', async ({ page }) => {
   const errors = trackErrors(page);
   await boot(page);
   await openViaUI(page, 'pip');

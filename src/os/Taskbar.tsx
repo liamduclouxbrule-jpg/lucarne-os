@@ -66,6 +66,7 @@ export function Taskbar() {
   const windows = useOS((s) => s.windows);
   const focused = useOS((s) => s.focused);
   const sound = useOS((s) => s.settings.sound);
+  const music = useOS((s) => s.settings.music);
   const launcher = useUI((s) => s.launcher);
   const highlight = useUI((s) => s.highlight);
   const [clock, setClock] = useState(false);
@@ -124,6 +125,14 @@ export function Taskbar() {
           <Glyph name={weatherGlyph(w.kind)} size={18} />
           <span>{w.temp}°</span>
         </span>
+        <button
+          className={`tb-icon${music && sound ? ' is-music' : ''}`}
+          aria-label={music ? 'Couper la musique' : 'Lancer la musique'}
+          title={music ? 'Couper la musique' : 'Lancer la musique'}
+          onClick={() => useOS.getState().setSettings(music && sound ? { music: false } : { music: true, sound: true })}
+        >
+          <Glyph name={music && sound ? 'music' : 'musicoff'} size={18} />
+        </button>
         <button
           className="tb-icon"
           aria-label={sound ? 'Couper le son' : 'Activer le son'}

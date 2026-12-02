@@ -41,7 +41,7 @@ describe('analyseur du terminal', () => {
     expect(text(run('cat Documents/lisez-moi.txt', ctx()))).toContain('ANSE DU PHARE');
     expect(text(run('cat nope.txt', ctx()))).toContain('aucun fichier');
     expect(text(run('cat Documents', ctx()))).toContain('est un dossier');
-    expect(text(run('cat "Notes/Pip et moi.note"', ctx()))).toContain('Pip et moi');
+    expect(text(run('cat "Notes/Mochi et moi.note"', ctx()))).toContain('Mochi et moi');
   });
   it('open renvoie un effet vers la bonne appli', () => {
     expect(run('open echecs', ctx()).effects).toEqual([{ type: 'open', app: 'chess' }]);
@@ -49,7 +49,7 @@ describe('analyseur du terminal', () => {
     expect(run('open making-of', ctx()).effects).toBeUndefined();
   });
   it('commandes cachées : sudo répond avec humour, observe est un secret', () => {
-    expect(text(run('sudo rm -rf /', ctx()))).toContain('Pip');
+    expect(text(run('sudo rm -rf /', ctx()))).toContain('Mochi');
     expect(run('observe', ctx()).effects).toContainEqual({ type: 'secret', id: 'observe' });
     expect(text(run('help', ctx()))).not.toContain('observe');
     expect(text(run('lucarne', ctx()))).toContain('Lucarne OS');

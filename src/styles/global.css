@@ -1567,3 +1567,131 @@ button.chip:hover {
   pointer-events: none;
   transition: opacity 1.2s ease;
 }
+.notice-creature {
+  width: 44px;
+  height: 44px;
+  display: block;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff8e6 0 55%, transparent 72%);
+}
+.notice-creature svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Mochi, le slime : il respire, rebondit, son cœur luit */
+.pip-avatar .mochi-body {
+  transform-origin: 24px 43px;
+  animation: mochi-squish 2.4s ease-in-out infinite;
+}
+@keyframes mochi-squish {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  45% {
+    transform: scale(1.06, 0.93);
+  }
+  60% {
+    transform: scale(0.97, 1.05) translateY(-1px);
+  }
+}
+.pip-avatar .mochi-core {
+  animation: mochi-core 3s ease-in-out infinite;
+}
+@keyframes mochi-core {
+  50% {
+    opacity: 0.45;
+  }
+}
+.tb-icon.is-music .glyph {
+  color: var(--accent);
+  animation: note-bob 2.4s ease-in-out infinite;
+}
+@keyframes note-bob {
+  50% {
+    transform: translateY(-2px) rotate(-6deg);
+  }
+}
+
+.ph-pills {
+  align-self: center;
+  display: flex;
+  gap: 8px;
+}
+.ph-searchbtn.is-on .glyph {
+  color: #ffcf5a;
+}
+/* Entrée en scène : icônes du bureau et de l'accueil, applis du lanceur */
+.shell.is-ready .desk-icons > div,
+.shell.is-ready .ph-grid > div,
+.launcher-grid > .launcher-app {
+  animation: icon-in 0.55s var(--ease-spring) both;
+}
+.desk-icons > div:nth-child(2),
+.ph-grid > div:nth-child(2),
+.launcher-grid > .launcher-app:nth-child(2) {
+  animation-delay: 40ms;
+}
+.desk-icons > div:nth-child(3),
+.ph-grid > div:nth-child(3),
+.launcher-grid > .launcher-app:nth-child(3) {
+  animation-delay: 80ms;
+}
+.desk-icons > div:nth-child(4),
+.ph-grid > div:nth-child(4),
+.launcher-grid > .launcher-app:nth-child(4) {
+  animation-delay: 120ms;
+}
+.desk-icons > div:nth-child(5),
+.ph-grid > div:nth-child(5),
+.launcher-grid > .launcher-app:nth-child(5) {
+  animation-delay: 160ms;
+}
+.desk-icons > div:nth-child(6),
+.ph-grid > div:nth-child(6),
+.launcher-grid > .launcher-app:nth-child(6) {
+  animation-delay: 200ms;
+}
+.desk-icons > div:nth-child(7),
+.ph-grid > div:nth-child(7),
+.launcher-grid > .launcher-app:nth-child(7) {
+  animation-delay: 240ms;
+}
+.desk-icons > div:nth-child(n + 8),
+.launcher-grid > .launcher-app:nth-child(n + 8) {
+  animation-delay: 280ms;
+}
+@keyframes icon-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.85);
+  }
+}
+.desk-icon:hover .desk-icon-img,
+.ph-app:hover .ph-app-icon {
+  animation: icon-wiggle 0.5s var(--ease-spring);
+}
+@keyframes icon-wiggle {
+  30% {
+    transform: translateY(-5px) rotate(-6deg) scale(1.06);
+  }
+  60% {
+    transform: translateY(-3px) rotate(4deg);
+  }
+}
+.win {
+  animation: win-in 0.32s var(--ease-spring);
+}
+.velune-widget {
+  animation: widget-in 0.8s var(--ease-out) 0.2s both;
+}
+@keyframes widget-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+.vw-species-art svg {
+  animation: cr-float 3s ease-in-out infinite;
+}

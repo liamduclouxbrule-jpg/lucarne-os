@@ -111,7 +111,7 @@ function EngineThinking() {
       </div>
       <div className="mo-engine-side">
         <div className="mo-live">
-          <span className="mo-pulse" /> Le moteur de Pip réfléchit en direct, dans un Web Worker.
+          <span className="mo-pulse" /> Le moteur de Mochi réfléchit en direct, dans un Web Worker.
         </div>
         <div className="mo-kpis">
           <div>
