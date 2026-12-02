@@ -73,14 +73,19 @@ interface Built {
   extras: { x: number; y: number; tone: [RampId | 3, number] }[];
 }
 
-/** Construit les volumes d'une image (frame 0 ou 1). */
+/**
+ * Construit les volumes d'une image. Cycle de 4 images (0 contact, 1 passage, 2 contact opposé, 3 passage)
+ * et une 5e image (4) : la pose de repos, yeux fermés, pour le clignement.
+ */
 function build(c: Creature, r0: number, frame: number): Built {
   const r = mulberry32(c.seed ^ r0);
   const k = Math.max(0.62, Math.min(1, 0.55 + Math.log10(Math.max(4, c.size)) * 0.22));
   const shapes: Shape[] = [];
   const eyes: Built['eyes'] = [];
   const extras: Built['extras'] = [];
-  const bob = frame ? -1 : 0;
+  const ph = frame % 4;
+  const bob = c.kind === 'flyer' ? [0, 0, 1, 0][ph] : [0, -1, 0, -1][ph];
+  const wag = [0, 1, 0, -1][ph];
   const E = (ramp: RampId, cx: number, cy: number, rx: number, ry: number, flat?: number, rot = 0) => shapes.push({ kind: 'ell', ramp, cx, cy, rx, ry, flat, rot });
   const T = (ramp: RampId, pts: [number, number][], flat?: number) => shapes.push({ kind: 'tri', ramp, cx: 0, cy: 0, rx: 0, ry: 0, pts, flat });
   const R = (ramp: RampId, x: number, y: number, w: number, h: number, flat?: number) => shapes.push({ kind: 'rect', ramp, cx: x, cy: y, rx: w, ry: h, flat });
@@ -97,7 +102,7 @@ function build(c: Creature, r0: number, frame: number): Built {
     const top = Math.round(by + bry * 0.35);
     pairs.forEach((px, pi) => {
       [1, 0].forEach((near) => {
-        const swing = frame ? (near ^ pi ? 1 : -1) : 0;
+        const swing = [-1, 0, 1, 0][ph] * (near ^ pi ? 1 : -1);
         const x = Math.round(px + (near ? 0 : 2) + swing);
         const h = 30 - top + 1;
         R(0, x, top, 2, h, near ? 2 : 1);
@@ -109,8 +114,8 @@ function build(c: Creature, r0: number, frame: number): Built {
     if (r() < 0.75) {
       const tl = rr(r, 3, 5);
       const tr: RampId = r() < 0.5 ? 0 : 1;
-      E(tr, bx - brx - tl * 0.6, by - 2 - tl * 0.3 + (frame ? 1 : 0), tl, 1.6, undefined, -0.6);
-      if (r() < 0.5) E(1, bx - brx - tl * 1.4, by - 3 - tl * 0.8 + (frame ? 1 : 0), 2.2, 2.2);
+      E(tr, bx - brx - tl * 0.6, by - 2 - tl * 0.3 + wag, tl, 1.6, undefined, -0.6 + wag * 0.15);
+      if (r() < 0.5) E(1, bx - brx - tl * 1.4, by - 3 - tl * 0.8 + wag * 1.5, 2.2, 2.2);
     }
     E(0, bx, by, brx, bry);
     E(2, bx + 1, by + bry * 0.45, brx * 0.75, bry * 0.45);
@@ -140,10 +145,11 @@ function build(c: Creature, r0: number, frame: number): Built {
     const shell = r() < 0.45;
     const brx = rr(r, 9, 11) * k;
     const bry = rr(r, 2.8, 3.6);
-    const by = 27 + bob * 0;
-    const bx = 15;
-    if (!shell) for (let i = 0; i < 5; i++) R(0, Math.round(bx - brx + 2 + i * brx * 0.42 + (frame && i % 2 ? 1 : 0)), by + 1, 1, 3, 0);
-    E(0, bx, by, brx, bry);
+    const by = 27 + (ph % 2 ? 0 : 0);
+    const stretch = ph === 1 ? 1.08 : ph === 3 ? 0.94 : 1;
+    const bx = 15 + (ph === 1 ? 1 : 0);
+    if (!shell) for (let i = 0; i < 5; i++) R(0, Math.round(bx - brx + 2 + i * brx * 0.42 + (i % 2 === ph % 2 ? 1 : 0)), by + 1, 1, 3, 0);
+    E(0, bx, by - (ph === 3 ? 1 : 0), brx * stretch, bry * (2 - stretch));
     E(2, bx, by + 1.5, brx * 0.8, 1.4);
     if (shell) {
       const sr = rr(r, 5.5, 7);
@@ -165,7 +171,9 @@ function build(c: Creature, r0: number, frame: number): Built {
     const bx = 15;
     const by = 15 + bob;
     const style = pick(r, ['plumes', 'plumes', 'membrane', 'insecte']);
-    const up = frame === 0;
+    const up = ph === 0 || ph === 1;
+    const wingRot = [-0.42, 0.05, 0.55, 0.05][ph];
+    const wingY = [-4, -1, 3, -1][ph];
     const wing = (back: boolean) => {
       const ox = back ? 2 : -1;
       if (style === 'insecte') {
@@ -173,10 +181,10 @@ function build(c: Creature, r0: number, frame: number): Built {
         E(2, bx + ox - 4, by + (up ? -2 : 5), 4.5, 2, back ? 2 : 3, up ? -0.4 : 0.8);
       } else {
         // aile vue de profil : plané (image 0) ou battement bas (image 1), extrémité effilée
-        const rot = up ? -0.42 : 0.55;
+        const rot = wingRot;
         const len = (style === 'membrane' ? 8 : 8.5) * (back ? 0.85 : 1);
         const cx = bx + ox - 2;
-        const cy = by + (up ? -4 : 3) - (back ? 1 : 0);
+        const cy = by + wingY - (back ? 1 : 0);
         E(1, cx, cy, len, style === 'membrane' ? 2.8 : 2.4, back ? 1 : undefined, rot);
         const tx = cx - Math.cos(rot) * len * 0.85;
         const ty = cy - Math.sin(rot) * len * 0.85;
@@ -209,14 +217,14 @@ function build(c: Creature, r0: number, frame: number): Built {
       E(0, bx, by - 3, 7, 7);
       for (let i = 0; i < 5; i++) {
         const tx = bx - 6 + i * 3;
-        for (let j = 0; j < 9; j++) R(0, Math.round(tx + Math.sin(j * 0.7 + i + frame * 1.5) * 1.2), by + 3 + j, 2, 1, j > 6 ? 1 : 2);
+        for (let j = 0; j < 9; j++) R(0, Math.round(tx + Math.sin(j * 0.7 + i + ph * 1.57) * 1.2), by + 3 + j, 2, 1, j > 6 ? 1 : 2);
       }
       eyes.push({ x: bx + 2, y: by - 3, big: true });
     } else {
       const big = c.size > 300;
       const brx = big ? 12 : rr(r, 8, 10.5) * k;
       const bry = big ? 6.5 : rr(r, 3.5, 5) * k;
-      const tail = frame ? 2 : -2;
+      const tail = [-2, 0, 2, 0][ph];
       T(1, [[bx - brx + 2, by], [bx - brx - 5, by - 5 + tail], [bx - brx - 5, by + 5 + tail]]);
       T(1, [[bx - 3, by - bry + 1], [bx + 1, by - bry - 4], [bx + 4, by - bry + 1]]);
       E(0, bx, by, brx, bry);
@@ -235,7 +243,7 @@ function build(c: Creature, r0: number, frame: number): Built {
     const rad = rr(r, 6, 8) * k;
     for (let i = 0; i < 5; i++) {
       const tx = bx - rad * 0.7 + i * rad * 0.35;
-      for (let j = 0; j < 8; j++) R(1, Math.round(tx + Math.sin(j * 0.8 + i * 1.3 + frame * 1.6)), Math.round(by + rad * 0.5 + j), 1, 1, j > 4 ? 1 : 2);
+      for (let j = 0; j < 8; j++) R(1, Math.round(tx + Math.sin(j * 0.8 + i * 1.3 + ph * 1.57)), Math.round(by + rad * 0.5 + j + (ph === 1 || ph === 2 ? -1 : 0)), 1, 1, j > 4 ? 1 : 2);
     }
     E(0, bx, by, rad, rad * 0.85);
     E(2, bx - 1, by - rad * 0.3, rad * 0.45, rad * 0.3);
@@ -262,8 +270,9 @@ export function creatureSprite(c: Creature): Sprite {
   const palette = ['', ...ramps[0], ...ramps[1], ...ramps[2], '#f3efe2', '#11141d', glowCol ?? '#fff7d6', '#ff8f9e'];
   const pattern = pick(r, ['taches', 'rayures', 'aucun', 'mouchetures', 'aucun']);
   const frames: Uint8Array[] = [];
-  for (let f = 0; f < 2; f++) {
+  for (let f = 0; f < 5; f++) {
     const { shapes, eyes, extras } = build(c, 0x1234, f);
+    const blink = f === 4;
     const grid = new Uint8Array(SPRITE * SPRITE);
     const owner = new Int16Array(SPRITE * SPRITE).fill(-1);
     shapes.forEach((sh, si) => {
@@ -317,7 +326,10 @@ export function creatureSprite(c: Creature): Sprite {
     // yeux
     for (const e of eyes) {
       const set = (x: number, y: number, v: number) => x >= 0 && y >= 0 && x < SPRITE && y < SPRITE && (grid[y * SPRITE + x] = v);
-      if (nocturnal) {
+      if (blink) {
+        set(e.x, e.y + (e.big || nocturnal ? 1 : 0), 2);
+        set(e.x + 1, e.y + (e.big || nocturnal ? 1 : 0), 2);
+      } else if (nocturnal) {
         set(e.x, e.y, 18);
         set(e.x + 1, e.y, 18);
         set(e.x, e.y + 1, 18);
@@ -380,7 +392,7 @@ export function spriteSVG(c: Creature, opts: { animated?: boolean; silhouette?: 
   return (
     `<svg xmlns="http://www.w3.org/2000/svg"${dims} viewBox="0 0 ${s.size} ${s.size}" shape-rendering="crispEdges" class="creature-svg pixel${anim ? ' is-animated' : ''}" role="img" aria-label="${opts.silhouette ? 'Créature inconnue' : c.name}">` +
     `<g class="px-f0">${frameSvg(s.frames[0])}</g>` +
-    (anim ? `<g class="px-f1">${frameSvg(s.frames[1])}</g>` : '') +
+    (anim ? `<g class="px-f1">${frameSvg(s.frames[2])}</g>` : '') +
     `</svg>`
   );
 }

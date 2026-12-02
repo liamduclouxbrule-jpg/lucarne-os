@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-02T12:01:42.874Z",
+ "generatedAt": "2026-12-02T12:19:19.366Z",
  "commits": [
   {
    "hash": "e4b6a92",
@@ -80,15 +80,20 @@
    "hash": "97a550b",
    "date": "2026-12-02T11:43:37+00:00",
    "subject": "Refonte visuelle en pixel art : nouvelle île vivante et créatures en sprites animés"
+  },
+  {
+   "hash": "a8e2840",
+   "date": "2026-12-02T12:03:36+00:00",
+   "subject": "Île agrandie (roche, sable fin, forêt), jeux de lumière et d'ombre, reflets dans l'eau"
   }
  ],
  "stats": {
-  "commits": 16,
+  "commits": 17,
   "files": 130,
   "codeFiles": 120,
-  "lines": 20787,
+  "lines": 21174,
   "byExt": {
-   "ts": 9463,
+   "ts": 9850,
    "mjs": 87,
    "tsx": 6192,
    "css": 5045
@@ -125,6 +130,8 @@
   "Finale : superposition chargée à la demande ; le Veilleur est dessiné derrière l'île (il « se lève ») ; après la finale, il reste visible la nuit, à demi levé.",
   "Retour utilisateur : le rendu vectoriel faisait « enfantin ». Passage complet au **pixel art** : la scène est rendue en basse résolution (≈1 pixel logique pour 3 écran) puis agrandie sans lissage.",
   "Fond d'écran (`src/wallpaper/scene.ts`) : ciel en dégradé tramé (Bayer 4×4), palettes interpolées selon la vraie hauteur du soleil, lune pixel avec sa vraie phase, archipel lointain sur deux plans, île ombrée selon la pente avec forêt de conifères et phare, rive au premier plan (grand arbre, cabane d'Iris éclairée la nuit, lanternes, drapeau de Velune animé, menhirs, champignons luminescents), reflets ondulants dans l'eau, lucioles, fumée, pluie, brouillard, aurore, faisceau du phare.",
-  "Créatures (`src/world/sprite.ts`) : sprites 32×32 générés à partir de volumes éclairés, rampes de couleurs à teinte décalée, deux images d'animation. Les mêmes sprites servent partout (bestiaire, notes, notifications, photos)."
+  "Créatures (`src/world/sprite.ts`) : sprites 32×32 générés à partir de volumes éclairés, rampes de couleurs à teinte décalée, deux images d'animation. Les mêmes sprites servent partout (bestiaire, notes, notifications, photos).",
+  "Île agrandie (≈ toute la largeur, plan moyen) : relief calculé, forêts plantées à plusieurs profondeurs, sommet et cap rocheux, criques de sable fin, phare et maison du gardien, aiguilles rocheuses au large. La roche est découpée en blocs par un bruit cellulaire (Worley) : facettes éclairées, fissures, arêtes, mousse.",
+  "Lumière : direction donnée par la position réelle du soleil (ou de la lune) ; ombres portées dont la longueur dépend de la hauteur du soleil, ombres des nuages qui glissent sur l'île, flaques de lumière des lanternes au sol, colonnes de lumière dans l'eau, scintillement solaire, étalonnage chaud à l'heure dorée et vignettage. Reflet ondulé de l'île et du ciel dans la mer, vagues qui montent sur la plage."
  ]
 }
