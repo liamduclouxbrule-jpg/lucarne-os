@@ -32,3 +32,9 @@
 - Détails : phare à balcon, lanterne vitrée, dôme et girouette ; maison du gardien (ardoises, cheminée qui fume, volets, sentier, jardin) ; ponton et barque qui tangue ; moutons qui broutent ; goélands autour du phare. Cabane d'Iris : perron, lampe murale, volets, rideaux, antenne clignotante, bûches, tonneau, mousse sur le toit, gouttière.
 - Soleil : halo tramé, assombrissement centre-bord, lueur d'horizon au coucher, scintillement en croix et reflets d'objectif. Ombres des nuages aussi sur la rive.
 - Animation des créatures : cycle de marche à 4 images (balancement du corps et de la queue), clignement des yeux, regard en arrière, petits sauts avec poussière, vol en battements/plané, ondes à la surface de l'eau.
+
+## Navigation : l'île vue du large, accoster en voilier
+- Par défaut, on regarde l'île depuis la mer (côte sud) : la station d'Iris, ses créatures et ses lanternes sont minuscules sur le rivage. Le premier plan est la mer, avec le reflet de l'île et notre voilier au mouillage.
+- Survoler un lieu affiche son nom ; un clic (ou un toucher sur téléphone, transmis depuis l'écran d'accueil) lance le voilier à travers la baie (il rapetisse avec la distance, laisse un sillage), puis un zoom mène à la vue rapprochée. « Reprendre la mer » ramène au large.
+- Cinq lieux, un ou deux par côté (`src/world/places.ts`) : Station d'Iris (sud), Cap du Phare (est), Crique du Ponton (ouest), Cercle des Menhirs et Grotte aux Lueurs (nord). Chaque côté a son propre relief. Les lieux des autres côtés sont « derrière » l'île : invisibles tant qu'on n'en a pas fait le tour.
+- La Carte montre la route autour de l'île, quatre bouées de mouillage et les lieux aperçus. Choisir une bouée anime le voilier sur la carte (chemin le plus court), puis le fond d'écran glisse vers la nouvelle côte et une notification annonce les lieux en vue. Côté et lieu sont mémorisés.

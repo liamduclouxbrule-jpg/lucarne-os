@@ -230,6 +230,93 @@ button.chip:hover {
   display: block;
   touch-action: manipulation;
 }
+.wallpaper.is-pointing {
+  cursor: pointer;
+}
+/* Étiquette d'un lieu survolé (vue du large) */
+.wp-pin-label {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 6px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 12px 7px;
+  border-radius: 12px;
+  background: rgba(16, 20, 34, 0.82);
+  color: #fff8e8;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(6px);
+  animation: wp-pop 0.18s ease-out;
+}
+.wp-pin-label strong {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 15px;
+}
+.wp-pin-label span {
+  opacity: 0.75;
+  font-size: 11px;
+}
+/* Bandeau du lieu où l'on a accosté */
+.wp-place {
+  position: absolute;
+  left: 50%;
+  bottom: 74px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 16px;
+  background: rgba(16, 20, 34, 0.72);
+  color: #fff8e8;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(8px);
+  animation: wp-rise 0.5s ease-out 0.6s both;
+  z-index: 5;
+}
+.wp-place.is-phone {
+  bottom: auto;
+  top: 46%;
+  padding: 6px 6px 6px 12px;
+}
+.wp-place-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.wp-place-name strong {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 17px;
+}
+.wp-place-kicker {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+@keyframes wp-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% + 2px));
+  }
+}
+@keyframes wp-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-pin-label,
+  .wp-place {
+    animation: none;
+  }
+}
 .desktop {
   position: absolute;
   inset: 0;

@@ -3,6 +3,7 @@ import { creatureSprite, spriteCanvas, veilleurSprite } from '../world/sprite';
 import { clamp, mulberry32, makeNoise2D, fbm, type Rng } from '../world/rng';
 import { isDeepNight, moonPhase, now, sunAltitude, sunTimes, weatherAt, type Weather } from '../os/time';
 import { css, hex, mix, type RGB } from './color';
+import { placesOn, type PlaceId, type Side } from '../world/places';
 
 /**
  * Le fond d'écran de Lucarne : une scène en pixel art, rendue en basse résolution puis agrandie
@@ -15,11 +16,76 @@ export interface SceneOptions {
   aurora: boolean;
   veilleur: number;
   forceNight: boolean;
+  /** Côté de l'île vu depuis la mer. */
+  side: Side;
+  /** Lieu où l'on a accosté (vue rapprochée), ou null au large. */
+  place: PlaceId | null;
 }
 export interface SceneCallbacks {
   onCreatureClick?: (id: string) => void;
   onRareSeen?: () => void;
+  /** Le voilier a accosté à ce lieu. */
+  onArrive?: (id: PlaceId) => void;
 }
+
+/** Relief de l'île vue de chaque côté : collines [centre, largeur, hauteur], caps rocheux, plages, forêts. */
+interface SideCfg {
+  bumps: [number, number, number][];
+  capes: [number, number][];
+  beach: [number, number][];
+  forest: [number, number, number][];
+  lighthouse: { u: number; scale: number } | null;
+  keeper: boolean;
+  pierLeft: boolean;
+  stacks: [number, number, number][];
+  sheep: [number, number] | null;
+}
+const SIDE_CFG: Record<Side, SideCfg> = {
+  sud: {
+    bumps: [[0.6, 0.15, 0.92], [0.36, 0.15, 0.5], [0.84, 0.065, 0.4], [0.13, 0.09, 0.2], [0.48, 0.3, 0.12]],
+    capes: [[0.86, 0.07]],
+    beach: [[0, 0.8]],
+    forest: [[0.36, 0.12, 1], [0.69, 0.06, 0.8], [0.12, 0.05, 0.5]],
+    lighthouse: { u: 0.84, scale: 1 },
+    keeper: true,
+    pierLeft: true,
+    stacks: [[0.955, 5, 15], [0.985, 4, 9], [0.925, 3, 6]],
+    sheep: [0.42, 0.75],
+  },
+  est: {
+    bumps: [[0.5, 0.075, 0.5], [0.24, 0.16, 0.7], [0.8, 0.13, 1], [0.62, 0.2, 0.2]],
+    capes: [[0.5, 0.085]],
+    beach: [[0.05, 0.36]],
+    forest: [[0.22, 0.1, 1], [0.86, 0.07, 0.8]],
+    lighthouse: { u: 0.5, scale: 1.35 },
+    keeper: true,
+    pierLeft: false,
+    stacks: [[0.585, 4, 11], [0.61, 3, 6], [0.4, 3, 7]],
+    sheep: [0.12, 0.34],
+  },
+  nord: {
+    bumps: [[0.42, 0.15, 1], [0.68, 0.13, 0.56], [0.17, 0.09, 0.3], [0.88, 0.07, 0.28]],
+    capes: [[0.42, 0.11], [0.06, 0.05]],
+    beach: [[0.76, 0.96]],
+    forest: [[0.56, 0.06, 0.7], [0.84, 0.06, 0.8], [0.14, 0.05, 0.6]],
+    lighthouse: { u: 0.07, scale: 0.7 },
+    keeper: false,
+    pierLeft: false,
+    stacks: [[0.02, 3, 8], [0.33, 3, 6]],
+    sheep: null,
+  },
+  ouest: {
+    bumps: [[0.66, 0.15, 0.95], [0.26, 0.12, 0.45], [0.88, 0.07, 0.35], [0.47, 0.3, 0.1]],
+    capes: [[0.9, 0.05]],
+    beach: [[0.3, 0.62]],
+    forest: [[0.22, 0.1, 1], [0.74, 0.1, 0.8]],
+    lighthouse: null,
+    keeper: false,
+    pierLeft: false,
+    stacks: [[0.97, 4, 10]],
+    sheep: [0.3, 0.42],
+  },
+};
 
 // --- Palettes par altitude du soleil ------------------------------------------------
 const KEYS = [
@@ -156,7 +222,7 @@ interface Particle {
   vy: number;
   life: number;
   max: number;
-  kind: 'smoke' | 'leaf' | 'fly' | 'mote' | 'splash' | 'spark' | 'dust' | 'ripple' | 'ismoke';
+  kind: 'smoke' | 'leaf' | 'fly' | 'mote' | 'splash' | 'spark' | 'dust' | 'ripple' | 'ismoke' | 'wake' | 'spray' | 'drip';
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -188,7 +254,22 @@ export class IslandScene {
   private b!: Ctx;
   private skyL!: HTMLCanvasElement;
   private islL!: HTMLCanvasElement;
-  private fgL!: HTMLCanvasElement;
+  private fgL: HTMLCanvasElement | null = null;
+  /** Lieux visibles depuis la mer (coordonnées du plan de l'île). */
+  private placePts: { id: PlaceId; x: number; y: number }[] = [];
+  /** Créatures vues de loin, minuscules, sur le rivage. */
+  private tiny: { c: Creature; home: number; x: number; y: number; flat: boolean; dir: number; t: number; walk: boolean; timer: number }[] = [];
+  /** Lumières ponctuelles (cristaux, runes, fenêtres) par plan. */
+  private glows: { x: number; y: number; r: number; rgb: string; a: number; layer: 'isl' | 'fg'; always: boolean }[] = [];
+  private beamLayer: 'isl' | 'fg' | null = null;
+  private boatHome = { x: 0, y: 0 };
+  private closeBoat = { x: 0, y: 0 };
+  private sail: { t: number; dur: number; x0: number; y0: number; x1: number; y1: number; id: PlaceId; done: boolean } | null = null;
+  private trans: { t: number; dur: number; kind: 'fade' | 'zoom' | 'slide'; dir: number; zx: number; zy: number } | null = null;
+  private prevC: HTMLCanvasElement | null = null;
+  private hoverId: PlaceId | null = null;
+  private splashSpots: number[] = [];
+  private drips: { x: number; y: number }[] = [];
   private clouds: { c: HTMLCanvasElement; x: number; y: number; v: number }[] = [];
   private stars: { x: number; y: number; b: number; big: boolean; tw: number }[] = [];
   private inst: Inst[] = [];
@@ -251,9 +332,61 @@ export class IslandScene {
 
   setOptions(o: Partial<SceneOptions>) {
     const before = JSON.stringify([this.opts.layout, this.opts.forceNight]);
+    const prev = { side: this.opts.side, place: this.opts.place };
     this.opts = { ...this.opts, ...o };
+    if (prev.side !== this.opts.side || prev.place !== this.opts.place) this.changeView(prev.side, prev.place);
     if (before !== JSON.stringify([this.opts.layout, this.opts.forceNight])) this.resize();
     if (!this.running) this.frame(performance.now(), true);
+  }
+
+  /** Changement de point de vue : on garde l'image précédente pour une transition. */
+  private changeView(fromSide: Side, fromPlace: PlaceId | null) {
+    const c = document.createElement('canvas');
+    c.width = this.LW;
+    c.height = this.LH;
+    c.getContext('2d')!.drawImage(this.buf, 0, 0);
+    this.prevC = c;
+    const order: Side[] = ['sud', 'est', 'nord', 'ouest'];
+    let kind: 'fade' | 'zoom' | 'slide' = 'fade';
+    let zx = this.LW / 2;
+    let zy = this.LH / 2;
+    let dir = 1;
+    if (this.opts.place && !fromPlace) {
+      kind = 'zoom';
+      const pt = this.placePts.find((q) => q.id === this.opts.place);
+      if (pt) {
+        zx = pt.x + this.off.isl;
+        zy = pt.y - 4;
+      }
+    } else if (!this.opts.place && fromSide !== this.opts.side) {
+      kind = 'slide';
+      const d = (order.indexOf(this.opts.side) - order.indexOf(fromSide) + 4) % 4;
+      dir = d === 3 ? -1 : 1;
+    }
+    this.trans = { t: 0, dur: kind === 'zoom' ? 1.3 : kind === 'slide' ? 1.5 : 1, kind, dir, zx, zy };
+    this.sail = null;
+    this.hoverId = null;
+    this.layout();
+    this.dirty = true;
+    this.phaseKey = '';
+  }
+
+  /** Lignes d'horizon selon la vue : au large (l'île au milieu, la mer devant) ou à terre (la rive devant). */
+  private layout() {
+    const phone = this.opts.layout === 'phone';
+    const LH = this.LH;
+    if (this.opts.place) {
+      this.hY = Math.round(LH * (phone ? 0.37 : 0.44));
+      this.gY = Math.round(LH * (phone ? 0.6 : 0.72));
+      this.bY = this.hY;
+      this.wY = this.gY + Math.round(LH * (phone ? 0.065 : 0.075));
+    } else {
+      this.hY = Math.round(LH * (phone ? 0.33 : 0.4));
+      this.bY = Math.round(LH * (phone ? 0.5 : 0.62));
+      this.gY = LH;
+      this.wY = LH + 10;
+    }
+    this.boatHome = phone ? { x: Math.round(this.LW * 0.72), y: Math.round(LH * 0.58) } : { x: Math.round(this.LW * 0.2), y: LH - 16 };
   }
 
   resize() {
@@ -264,10 +397,7 @@ export class IslandScene {
     this.S = phone ? 3 : Math.max(2, Math.min(4, Math.round(this.W / 470)));
     this.LW = Math.ceil(this.W / this.S);
     this.LH = Math.ceil(this.H / this.S);
-    this.hY = Math.round(this.LH * (phone ? 0.37 : 0.44));
-    this.gY = Math.round(this.LH * (phone ? 0.6 : 0.72));
-    this.bY = this.hY + Math.round((this.gY - this.hY) * 0.34);
-    this.wY = this.gY + Math.round(this.LH * (phone ? 0.065 : 0.075));
+    this.layout();
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.round(this.W * this.dpr);
     this.canvas.height = Math.round(this.H * this.dpr);
@@ -306,13 +436,35 @@ export class IslandScene {
     return this.canvas;
   }
 
+  /** Lieu sous le pointeur (vue du large). */
+  hover(x: number, y: number): { id: PlaceId; x: number; y: number } | null {
+    const hit = this.placeAt(x / this.S, y / this.S);
+    this.hoverId = hit?.id ?? null;
+    return hit ? { id: hit.id, x: (hit.x + this.off.isl) * this.S, y: (hit.y - 18) * this.S } : null;
+  }
+
+  private placeAt(lx: number, ly: number) {
+    if (this.opts.place || this.sail || this.trans) return null;
+    for (const pt of this.placePts) {
+      const sx = pt.x + this.off.isl;
+      if (Math.abs(lx - sx) < 13 && ly > pt.y - 24 && ly < pt.y + 5) return pt;
+    }
+    return null;
+  }
+
   click(x: number, y: number): boolean {
     const lx = x / this.S;
     const ly = y / this.S;
+    const pt = this.placeAt(lx, ly);
+    if (pt) {
+      this.startSail(pt.id);
+      return true;
+    }
     const list = this.rare ? [this.rare, ...this.inst] : this.inst;
     for (let i = list.length - 1; i >= 0; i--) {
       const k = list[i];
       if (!k.visible) continue;
+      if (k.c.zone === 'land' && !this.opts.place) continue;
       const sx = k.x + (k.c.zone === 'land' ? this.off.fg : this.off.isl) + M;
       if (lx >= sx + 3 && lx <= sx + 29 && ly >= k.y + 3 && ly <= k.y + 31) {
         if (k.special) this.cb.onRareSeen?.();
@@ -322,6 +474,14 @@ export class IslandScene {
       }
     }
     return false;
+  }
+
+  /** Le voilier part du mouillage et traverse la baie jusqu'au lieu choisi. */
+  startSail(id: PlaceId) {
+    const pt = this.placePts.find((q) => q.id === id);
+    if (!pt || this.sail) return;
+    const x1 = pt.x + this.off.isl;
+    this.sail = { t: 0, dur: this.opts.reducedMotion ? 1.2 : 4, x0: this.boatHome.x, y0: this.boatHome.y, x1, y1: this.bY + 3, id, done: false };
   }
 
   // ---------------------------------------------------------------------------
@@ -362,7 +522,7 @@ export class IslandScene {
     this.computeEnv();
     const p = this.pal;
     const W = this.LW + 2 * M;
-    const { LH, hY, gY, wY } = this;
+    const { LH, hY } = this;
     const phone = this.opts.layout === 'phone';
     const r = mulberry32(42);
 
@@ -449,14 +609,65 @@ export class IslandScene {
     }
     this.skyL = sky;
 
-    // ===== Île et mer =============================================================
+    this.glows = [];
+    this.drips = [];
+    this.splashSpots = [];
+    if (!this.opts.place) {
+      this.props.lanterns = [];
+      this.props.cabin = { x: 0, y: 0, w: 0, h: 0 };
+      this.props.chimney = { x: -999, y: 0 };
+      this.props.flag = { x: 0, y: 0 };
+      this.props.mushrooms = [];
+      this.props.treeX = -999;
+      this.props.antenna = { x: -999, y: 0 };
+    }
+    if (this.opts.place) {
+      this.buildCloseSea();
+      this.fgL = this.buildPlace(this.opts.place, r);
+    } else {
+      this.buildIsland(n, r);
+      this.fgL = null;
+    }
+
+    // ===== Nuages =================================================================
+    const cr = mulberry32(1234 + now().getHours());
+    const count = Math.round((this.lowPower ? 3 : 5) + this.weather.cloud * 6);
+    const old = this.clouds;
+    this.clouds = Array.from({ length: count }, (_, i) => ({ c: this.makeCloud(22 + Math.floor(cr() * 40), cr), x: old[i]?.x ?? cr() * W, y: 6 + Math.floor(cr() * hY * 0.5), v: 0.6 + cr() * 1.6 }));
+
+    this.vig = document.createElement('canvas');
+    this.vig.width = this.LW;
+    this.vig.height = LH;
+    const vg = this.vig.getContext('2d')!;
+    const vr = vg.createRadialGradient(this.LW / 2, LH * 0.45, this.LW * 0.3, this.LW / 2, LH * 0.45, this.LW * 0.85);
+    vr.addColorStop(0, 'rgba(6,8,20,0)');
+    vr.addColorStop(1, `rgba(6,8,20,${0.28 + this.nf * 0.3})`);
+    vg.fillStyle = vr;
+    vg.fillRect(0, 0, this.LW, LH);
+    this.staticAt = performance.now();
+    const phase = this.nf > 0.7 ? 'night' : this.nf > 0.25 ? 'twilight' : 'day';
+    const key = `${phase}|${this.opts.layout}|${this.LW}x${this.LH}|${this.opts.side}|${this.opts.place}`;
+    if (key !== this.phaseKey) this.spawn(phase);
+    this.phaseKey = key;
+    this.dirty = false;
+  }
+
+  /** L'île vue du large, depuis le côté choisi. */
+  private buildIsland(n: ReturnType<typeof makeNoise2D>, r: Rng) {
+    const p = this.pal;
+    const W = this.LW + 2 * M;
+    const { LH, hY } = this;
+    const phone = this.opts.layout === 'phone';
+    this.placePts = [];
     const isl = document.createElement('canvas');
     isl.width = W;
     isl.height = LH;
     const k = isl.getContext('2d')!;
     const bY = this.bY;
-    for (let y = hY; y < wY + 2; y++) {
-      const t = (y - hY) / (gY - hY);
+    const cfg = SIDE_CFG[this.opts.side];
+    const places = placesOn(this.opts.side);
+    for (let y = hY; y < LH; y++) {
+      const t = (y - hY) / (LH - hY);
       for (let x = 0; x < W; x++) {
         const q = Math.floor(t * 6 + dith(x, y)) / 6;
         k.fillStyle = css(mix(mix(p.skyBot, p.sea, 0.55), p.seaDeep, Math.min(1, q)));
@@ -467,22 +678,52 @@ export class IslandScene {
     const LX = -ls * 0.62;
     const LY = -0.78;
     const tint = this.tint;
-    const islW = Math.round(W * (phone ? 1.45 : 0.98));
-    const islX = Math.round(W * (phone ? 0.55 : 0.5) - islW / 2);
-    const islH = Math.round(LH * (phone ? 0.22 : 0.3));
+    const islW = Math.round(W * (phone ? 1.12 : 0.98));
+    const islX = Math.round(W * (phone ? 0.53 : 0.5) - islW / 2);
+    const islH = Math.round(LH * (phone ? 0.2 : 0.3));
     const bump = (u: number, c: number, w: number) => Math.exp(-(((u - c) / w) ** 2));
+    const capes: [number, number][] = [...cfg.capes, ...places.filter((q) => q.id === 'grotte').map((q) => [q.u, 0.075] as [number, number])];
+    const inR = (u: number, list: [number, number][]) => list.some(([c, w]) => Math.abs(u - c) < w);
+    const inB = (u: number, list: [number, number][]) => list.some(([a2, b2]) => u >= a2 && u <= b2);
+    // relief brut, puis aménagé autour des lieux (crique plate, plateau, falaise)
+    const raw: number[] = [];
+    for (let i = 0; i < islW; i++) {
+      const u = i / (islW - 1);
+      let e = cfg.bumps.reduce((acc, [c, w, h]) => acc + h * bump(u, c, w), 0);
+      e *= clamp(Math.min(u / 0.07, (1 - u) / 0.05));
+      e += (fbm(n, u * 16, 3.3, 4) - 0.5) * 0.14 * clamp(e * 2.5);
+      raw.push(Math.max(0, e));
+    }
+    for (const pl of places) {
+      const ic = Math.round(pl.u * (islW - 1));
+      const eC = raw[ic];
+      for (let i = 0; i < islW; i++) {
+        const d = Math.abs(i / (islW - 1) - pl.u);
+        const wgt = (r0: number, r1: number) => {
+          const q = clamp((r1 - d) / (r1 - r0));
+          return q * q * (3 - 2 * q);
+        };
+        if (pl.id === 'station' || pl.id === 'ponton') {
+          const w = wgt(0.035, 0.12);
+          raw[i] = raw[i] * (1 - w) + Math.min(raw[i], 0.04) * w;
+        } else if (pl.id === 'menhirs') {
+          const w = wgt(0.03, 0.08);
+          raw[i] = raw[i] * (1 - w) + Math.max(eC, 0.45) * w;
+        } else if (pl.id === 'grotte') {
+          const w = wgt(0.03, 0.1);
+          raw[i] = raw[i] * (1 - w) + Math.max(raw[i], 0.42) * w;
+        }
+      }
+    }
     const top: number[] = [];
     const elev: number[] = [];
     const sandPx: number[] = [];
     for (let i = 0; i < islW; i++) {
       const u = i / (islW - 1);
-      let e = 0.92 * bump(u, 0.6, 0.15) + 0.5 * bump(u, 0.36, 0.15) + 0.4 * bump(u, 0.84, 0.065) + 0.2 * bump(u, 0.13, 0.09) + 0.12 * bump(u, 0.48, 0.3);
-      e *= clamp(Math.min(u / 0.07, (1 - u) / 0.035));
-      e += (fbm(n, u * 16, 3.3, 4) - 0.5) * 0.14 * clamp(e * 2.5);
-      e = Math.max(0, e);
+      const e = raw[i];
       elev.push(e);
       top.push(e > 0.012 ? Math.round(bY - e * islH) : bY + 1);
-      const beach = clamp(1 - e * 3.2) * clamp((0.8 - u) * 8) * (0.55 + 0.45 * fbm(n, u * 9, 8.8, 2));
+      const beach = clamp(1 - e * 3.2) * (inB(u, cfg.beach) ? 1 : 0) * (0.55 + 0.45 * fbm(n, u * 9, 8.8, 2));
       sandPx.push(e > 0.012 ? Math.round(beach * 6) : 0);
     }
     const id = k.getImageData(0, 0, W, LH);
@@ -500,7 +741,7 @@ export class IslandScene {
       const u = i / (islW - 1);
       const sl = (top[Math.min(islW - 1, i + 2)] - top[Math.max(0, i - 2)]) / 4;
       const e = (bY - y) / islH;
-      return clamp((e - 0.6) * 3) + clamp((Math.abs(sl) - 0.95) * 1.4) + (u > 0.79 ? 0.85 : 0) + (fbm(n, x * 0.05, y * 0.09, 3) - 0.5) * 1.1;
+      return clamp((e - 0.6) * 3) + clamp((Math.abs(sl) - 0.95) * 1.4) + (inR(u, capes) ? 0.85 : 0) + (fbm(n, x * 0.05, y * 0.09, 3) - 0.5) * 1.1;
     };
     for (let i = 0; i < islW; i++) {
       const x = islX + i;
@@ -534,7 +775,7 @@ export class IslandScene {
       }
     }
     // aiguilles rocheuses au large du cap
-    const stacks = phone ? [] : [[0.955, 5, 15], [0.985, 4, 9], [0.925, 3, 6]];
+    const stacks = phone ? cfg.stacks.slice(0, 1) : cfg.stacks;
     for (const [fu, sw, sh] of stacks) {
       const cx = Math.round(islX + fu * islW);
       for (let dx = -sw; dx <= sw; dx++) {
@@ -553,8 +794,9 @@ export class IslandScene {
       const i = Math.floor(r() * islW);
       const u = i / (islW - 1);
       if (top[i] > bY - 4) continue;
-      const fm = bump(u, 0.3, 0.17) + 0.8 * bump(u, 0.69, 0.06) + 0.5 * bump(u, 0.12, 0.05) + (fbm(n, u * 11, 1.7, 2) - 0.5) * 1.2;
+      const fm = cfg.forest.reduce((acc, [c, w, h]) => acc + h * bump(u, c, w), 0) + (fbm(n, u * 11, 1.7, 2) - 0.5) * 1.2;
       if (fm < 0.5) continue;
+      if (places.some((q) => Math.abs(u - q.u) < 0.05)) continue;
       const span = bY - sandPx[i] - 3 - top[i];
       const y = Math.round(top[i] + 1 + Math.pow(r(), 1.6) * span * 0.75);
       if (rockAt(islX + i, y, i) > 0.4) continue;
@@ -569,14 +811,19 @@ export class IslandScene {
       k.fillRect(x, y, w, h);
     };
     const shadeCol = (c: RGB, q: number) => (q > 0.45 ? mix(c, tint, 0.28) : q < -0.65 ? mix(c, hex('#0b0e1c'), 0.5) : q < -0.2 ? mix(c, hex('#0b0e1c'), 0.28) : c);
-    let li = Math.round(islW * 0.8);
-    for (let i = Math.round(islW * 0.8); i < Math.round(islW * 0.88); i++) if (top[i] < top[li]) li = i;
+    this.beamLayer = null;
+    this.props.lighthouse = { x: -999, y: 0 };
+    this.props.ichim = { x: -999, y: 0 };
+    if (cfg.lighthouse) {
+    const LHc = cfg.lighthouse!;
+    let li = Math.round(islW * (LHc.u - 0.04));
+    for (let i = Math.round(islW * (LHc.u - 0.04)); i < Math.round(islW * (LHc.u + 0.04)); i++) if (top[i] < top[li]) li = i;
     const lx = islX + li;
     const ly = top[li] + 1;
-    const S1 = phone ? 0.72 : 1;
+    const S1 = (phone ? 0.72 : 1) * LHc.scale;
     const H = Math.round(30 * S1);
-    const baseW = phone ? 6 : 8;
-    const topW = phone ? 4 : 5;
+    const baseW = Math.round((phone ? 6 : 8) * Math.max(1, LHc.scale * 0.9));
+    const topW = Math.round((phone ? 4 : 5) * Math.max(1, LHc.scale * 0.9));
     const lit = this.nf > 0.4;
     for (let j = 0; j < H; j++) {
       const wdt = Math.round(baseW + ((topW - baseW) * j) / H);
@@ -617,6 +864,7 @@ export class IslandScene {
     P(lx - 1, yG - 12, night('#22242c'), 3, 1);
     this.props.lighthouse = { x: lx, y: yG - 4 };
 
+    if (cfg.keeper) {
     // maison du gardien : murs chaulés, toit d'ardoise, cheminée, volets
     const hw = phone ? 11 : 15;
     const hcx = lx - Math.round((phone ? 12 : 17) * ls);
@@ -677,7 +925,16 @@ export class IslandScene {
       P(xx, g - 2, night('#7c5838'));
     }
 
+    }
+      this.beamLayer = 'isl';
+      if (this.opts.side === 'est') {
+        const ph = places.find((q) => q.id === 'phare');
+        if (ph) this.placePts.push({ id: 'phare', x: lx, y: ly });
+      }
+    }
     // ponton de bois et barque à l'extrémité ouest
+    this.props.pier = { x: -999, y: 0 };
+    if (cfg.pierLeft) {
     let firstI = 0;
     while (firstI < islW && top[firstI] > bY) firstI++;
     const pierX1 = islX + firstI + 3;
@@ -689,6 +946,7 @@ export class IslandScene {
     }
     P(pierX0 + 2, bY - 4, night('#4a3220'), 1, 3);
     this.props.pier = { x: pierX0 - 9, y: bY };
+    }
     let pk = 0;
     for (let i = 0; i < islW; i++) if (top[i] < top[pk]) pk = i;
     this.peak = { x: islX + pk, y: top[pk] };
@@ -698,19 +956,32 @@ export class IslandScene {
     // moutons dans les prés dégagés
     this.sheep = [];
     const sr = mulberry32(77);
-    for (let tries = 0; tries < 400 && this.sheep.length < (phone ? 4 : 8); tries++) {
-      const i = Math.floor(islW * (0.4 + sr() * 0.35));
+    const sheepR = cfg.sheep ?? [0, 0];
+    for (let tries = 0; tries < 400 && cfg.sheep && this.sheep.length < (phone ? 4 : 8); tries++) {
+      const i = Math.floor(islW * (sheepR[0] + sr() * (sheepR[1] - sheepR[0])));
       if (rockAt(islX + i, top[i] + 1, i) > 0.3 || top[i] > bY - 6) continue;
       if (trees.some((t) => Math.abs(t.x - (islX + i)) < 3 && Math.abs(t.y - top[i]) < 6)) continue;
       this.sheep.push({ hx: islX + i, x: islX + i, t: sr() * 10, dir: sr() < 0.5 ? 1 : -1 });
     }
+    // lieux visibles de ce côté
+    for (const pl of places) {
+      if (pl.id === 'phare') continue;
+      const i = Math.round(pl.u * (islW - 1));
+      const x = islX + i;
+      const g = pl.id === 'grotte' ? bY : top[i];
+      this.drawMiniPlace(k, pl.id, x, g);
+      this.placePts.push({ id: pl.id, x, y: g });
+    }
     this.islL = isl;
 
-    // ===== Premier plan : la rive, la station d'Iris ============================
-    const fg = document.createElement('canvas');
-    fg.width = W;
-    fg.height = LH;
-    const f = fg.getContext('2d')!;
+  }
+
+  /** La station d'Iris vue de près. */
+  private buildStation(f: Ctx, r: Rng) {
+    const p = this.pal;
+    const W = this.LW + 2 * M;
+    const { gY, wY } = this;
+    const phone = this.opts.layout === 'phone';
     const gn = makeNoise2D(4242);
     const ground: number[] = [];
     for (let x = 0; x < W; x++) ground.push(gY + Math.round((fbm(gn, x * 0.04, 0.5, 3) - 0.5) * 3));
@@ -832,29 +1103,7 @@ export class IslandScene {
       f.fillRect(x - 1, y - 2, 3, 1);
       this.props.mushrooms.push({ x, y: y - 2 });
     }
-    this.fgL = fg;
 
-    // ===== Nuages =================================================================
-    const cr = mulberry32(1234 + now().getHours());
-    const count = Math.round((this.lowPower ? 3 : 5) + this.weather.cloud * 6);
-    const old = this.clouds;
-    this.clouds = Array.from({ length: count }, (_, i) => ({ c: this.makeCloud(22 + Math.floor(cr() * 40), cr), x: old[i]?.x ?? cr() * W, y: 6 + Math.floor(cr() * hY * 0.5), v: 0.6 + cr() * 1.6 }));
-
-    this.vig = document.createElement('canvas');
-    this.vig.width = this.LW;
-    this.vig.height = LH;
-    const vg = this.vig.getContext('2d')!;
-    const vr = vg.createRadialGradient(this.LW / 2, LH * 0.45, this.LW * 0.3, this.LW / 2, LH * 0.45, this.LW * 0.85);
-    vr.addColorStop(0, 'rgba(6,8,20,0)');
-    vr.addColorStop(1, `rgba(6,8,20,${0.28 + this.nf * 0.3})`);
-    vg.fillStyle = vr;
-    vg.fillRect(0, 0, this.LW, LH);
-    this.staticAt = performance.now();
-    const phase = this.nf > 0.7 ? 'night' : this.nf > 0.25 ? 'twilight' : 'day';
-    const key = `${phase}|${this.opts.layout}|${this.LW}x${this.LH}`;
-    if (key !== this.phaseKey) this.spawn(phase);
-    this.phaseKey = key;
-    this.dirty = false;
   }
 
   // --- éléments du décor -----------------------------------------------------------
@@ -1229,6 +1478,752 @@ export class IslandScene {
       }
   }
 
+  // ===========================================================================
+  // Voilier, lieux vus du large, lieux vus de près
+  // ===========================================================================
+
+  /** Couleur assombrie selon l'heure (pour les teintes fixes : peintures, bois, chaux). */
+  private nightCol(c: string | RGB): RGB {
+    return mix(typeof c === 'string' ? hex(c) : c, hex('#0b1222'), Math.min(0.75, this.pal.darken * 1.35));
+  }
+
+  /** Voilier en pixel art, dessiné à n'importe quelle échelle (s = 1 : coque de 26 px). */
+  private drawSailboat(b: Ctx, x: number, y: number, s: number, dir: number, t: number) {
+    const N = (h: string) => css(this.nightCol(h));
+    const L = Math.max(6, Math.round(26 * s));
+    const hh = Math.max(2, Math.round(5 * s));
+    const mastH = Math.max(6, Math.round(32 * s));
+    const bob = Math.sin(t * 1.6) * 1.2 * s;
+    y = Math.round(y + bob);
+    x = Math.round(x);
+    // ombre et clapot sous la coque
+    b.fillStyle = 'rgba(8,14,30,0.35)';
+    b.fillRect(x - Math.round(L / 2) + 1, y + 1, L - 2, 1);
+    for (let j = 0; j < hh; j++) {
+      const rake = j / hh;
+      const left = Math.round(x - L / 2 + (dir > 0 ? rake * 2 * s + j * 0.4 : j * 1.6 * s + rake * 3));
+      const right = Math.round(x + L / 2 - (dir > 0 ? j * 1.6 * s + rake * 3 : rake * 2 * s + j * 0.4));
+      b.fillStyle = j === 0 ? N('#efe6d2') : j === 1 ? N('#a8402e') : N(j % 2 ? '#2e4a6e' : '#27405e');
+      b.fillRect(left, y - hh + j, Math.max(1, right - left), 1);
+    }
+    const mx = Math.round(x - dir * L * 0.06);
+    const top = y - hh - mastH;
+    b.fillStyle = N('#5a3a22');
+    b.fillRect(mx, top, 1, mastH);
+    // grand-voile (vers la poupe) qui se gonfle doucement
+    const belly = Math.sin(t * 0.9) * 0.6;
+    const mainW = L * 0.46;
+    for (let j = 1; j < mastH - 2; j++) {
+      const w = Math.round((j / mastH) * mainW + Math.sin((j / mastH) * Math.PI) * (1.2 + belly) * s * 2);
+      if (w <= 0) continue;
+      const lit = this.ls * -dir > 0;
+      b.fillStyle = N(j % 7 === 0 ? '#d8cfbc' : lit ? '#fbf5e6' : '#e6dcc6');
+      b.fillRect(dir > 0 ? mx - w : mx + 1, top + j, w, 1);
+    }
+    b.fillStyle = N('#5a3a22');
+    b.fillRect(dir > 0 ? mx - Math.round(mainW) : mx, top + mastH - 2, Math.round(mainW) + 1, 1);
+    // foc (vers la proue)
+    const jibW = L * 0.34;
+    for (let j = 3; j < mastH - 3; j++) {
+      const w = Math.round(((j - 3) / (mastH - 6)) * jibW);
+      if (w <= 0) continue;
+      b.fillStyle = N('#d9cfba');
+      b.fillRect(dir > 0 ? mx + 1 : mx - w, top + j, w, 1);
+    }
+    // flamme en tête de mât
+    const fl = Math.max(2, Math.round(4 * s));
+    for (let i = 0; i < fl; i++) {
+      b.fillStyle = N('#e0503a');
+      b.fillRect(mx - dir * (i + 1), top + Math.round(Math.sin(t * 6 - i) * 0.6), 1, 1);
+    }
+  }
+
+  /** Lieux vus de loin, posés sur le rivage de l'île. */
+  private drawMiniPlace(k: Ctx, id: PlaceId, x: number, g: number) {
+    const N = (h: string) => css(this.nightCol(h));
+    const P = (xx: number, yy: number, c: string, w = 1, h = 1) => {
+      k.fillStyle = c;
+      k.fillRect(xx, yy, w, h);
+    };
+    const lit = this.nf > 0.4;
+    if (id === 'station') {
+      // grand arbre
+      for (let dy = -5; dy <= 5; dy++)
+        for (let dx = -5; dx <= 5; dx++) {
+          if (dx * dx + dy * dy > 26) continue;
+          const l = -dx * this.ls - dy;
+          P(x - 15 + dx, g - 11 + dy, N(l > 3 ? '#7aa84a' : l > -2 ? '#4a7a36' : '#2e5a2a'));
+        }
+      P(x - 15, g - 6, N('#5a3a22'), 2, 6);
+      // cabane : murs, toit, fenêtre, porte
+      for (let i = 0; i < 11; i++) P(x - 5 + i, g - 7, N(i % 3 === 0 ? '#5a3e28' : '#7a5636'), 1, 7);
+      P(this.ls > 0 ? x + 4 : x - 5, g - 7, N('#4a3220'), 2, 7);
+      for (let j = 0; j < 5; j++) P(x - 7 + j, g - 8 - j, N(j % 2 ? '#7a3e30' : '#8c4a3a'), 15 - j * 2, 1);
+      P(x + 3, g - 12, N('#6e6a66'), 2, 3);
+      P(x + 1, g - 5, lit ? '#aeeaff' : N('#33405a'), 2, 2);
+      P(x - 3, g - 4, N('#3a2618'), 2, 4);
+      // drapeau et lanternes
+      P(x + 10, g - 12, N('#3a2618'), 1, 12);
+      P(x + 11, g - 12 + (Math.floor(this.t * 2) % 2), N('#1f6a6a'), 3, 2);
+      for (const lx of [x - 8, x + 15]) {
+        P(lx, g - 6, N('#3a2618'), 1, 6);
+        P(lx, g - 7, lit ? '#ffcf6a' : N('#5a5048'), 1, 1);
+        this.glows.push({ x: lx, y: g - 7, r: 8, rgb: '255,170,80', a: 0.5, layer: 'isl', always: false });
+      }
+      if (lit) this.glows.push({ x: x + 2, y: g - 4, r: 8, rgb: '140,215,255', a: 0.35, layer: 'isl', always: false });
+      if (this.props.ichim.x < -900) this.props.ichim = { x: x + 4, y: g - 14 };
+    } else if (id === 'ponton') {
+      P(x + 3, g - 5, N('#6a7888'), 7, 5);
+      P(x + 2, g - 6, N('#3a3f4c'), 9, 1);
+      P(x + 5, g - 3, lit ? '#ffcf6a' : N('#2a3346'), 1, 1);
+      for (let i = 0; i < 4; i++) P(x + 11 + i, g - 4 + (i % 2), N('#c8c0a8'));
+      for (let xx = x - 24; xx <= x + 2; xx++) {
+        P(xx, this.bY - 1, N(xx % 3 === 0 ? '#5c4028' : '#8a6440'));
+        if ((xx - x) % 6 === 0) P(xx, this.bY, N('#3a2618'), 1, 3);
+      }
+      this.props.pier = { x: x - 34, y: this.bY };
+    } else if (id === 'menhirs') {
+      const hs = [4, 6, 5, 7, 4, 5];
+      hs.forEach((h, i) => {
+        const sx = x - 12 + i * 5;
+        P(sx, g - h, N(this.ls > 0 ? '#c8c2b4' : '#8a857c'), 1, h);
+        P(sx + 1, g - h, N(this.ls > 0 ? '#8a857c' : '#c8c2b4'), 1, h);
+        if (lit && i % 2 === 0) {
+          P(sx, g - h + 2, '#7ef0e0', 1, 1);
+          this.glows.push({ x: sx, y: g - h + 2, r: 5, rgb: '126,240,224', a: 0.45, layer: 'isl', always: false });
+        }
+      });
+    } else if (id === 'grotte') {
+      for (let dy = 0; dy < 6; dy++) {
+        const w = Math.round(4 * Math.sqrt(1 - ((5 - dy) / 6) ** 2));
+        P(x - w, g - 6 + dy, dy < 2 ? '#0a0e1a' : '#121a2c', w * 2 + 1, 1);
+      }
+      P(x - 1, g - 2, '#5fe0d0', 1, 1);
+      P(x + 2, g - 1, '#b090ff', 1, 1);
+      this.glows.push({ x, y: g - 3, r: 9, rgb: '95,224,208', a: 0.5, layer: 'isl', always: true });
+    }
+  }
+
+  /** Mer et horizon vus depuis un lieu de l'île (plus d'île devant soi). */
+  private buildCloseSea() {
+    const p = this.pal;
+    const W = this.LW + 2 * M;
+    const { LH, hY, gY } = this;
+    const isl = document.createElement('canvas');
+    isl.width = W;
+    isl.height = LH;
+    const k = isl.getContext('2d')!;
+    for (let y = hY; y < LH; y++) {
+      const t = (y - hY) / (gY - hY);
+      for (let x = 0; x < W; x++) {
+        const q = Math.floor(Math.min(1, t) * 6 + dith(x, y)) / 6;
+        k.fillStyle = css(mix(mix(p.skyBot, p.sea, 0.55), p.seaDeep, Math.min(1, q)));
+        k.fillRect(x, y, 1, 1);
+      }
+    }
+    this.islL = isl;
+    this.topArr = [];
+    this.shore = { x0: 0, x1: 0 };
+    this.sheep = [];
+    this.props.pier = { x: -999, y: 0 };
+    this.peak = { x: Math.round(this.LW * 0.62), y: hY + 2 };
+  }
+
+  /** Sol d'un lieu vu de près : herbe et terre, sable, ou roche. Renvoie la hauteur du sol par colonne. */
+  private groundStrip(f: Ctx, kind: 'grass' | 'sand' | 'rock', r: Rng): number[] {
+    const p = this.pal;
+    const W = this.LW + 2 * M;
+    const { gY, wY } = this;
+    const gn = makeNoise2D(4242 + kind.length);
+    const ground: number[] = [];
+    const amp = kind === 'rock' ? 8 : kind === 'sand' ? 5 : 3;
+    for (let x = 0; x < W; x++) ground.push(gY + Math.round((fbm(gn, x * (kind === 'rock' ? 0.07 : 0.04), 0.5, 3) - 0.5) * amp));
+    const LX = -this.ls * 0.62;
+    for (let x = 0; x < W; x++) {
+      const soil = ground[x] + 4 + Math.round(fbm(gn, x * 0.08, 4.4, 2) * 4);
+      for (let y = ground[x]; y < wY; y++) {
+        let c: RGB;
+        if (kind === 'rock') {
+          const sl = (ground[Math.min(W - 1, x + 2)] - ground[Math.max(0, x - 2)]) / 4;
+          c = this.rockCol(x + 500, y, clamp(sl, -1, 1), y - ground[x] < 2 ? -1 : -0.3, LX, -0.78, this.tint);
+          if (wY - y < 4) c = mix(c, p.seaDeep, 0.45);
+          if (wY - y < 6 && h2(x, y, 4) < 0.15) c = mix(p.leafDark, p.seaDeep, 0.3); // algues
+        } else if (kind === 'grass' && y < soil) {
+          const t = (y - ground[x]) / (soil - ground[x]);
+          c = t + dith(x, y) * 0.35 > 0.55 ? p.dirtDark : p.dirt;
+          if (y === soil - 1) c = mix(p.dirtDark, hex('#05070c'), 0.3);
+        } else {
+          const g = h2(x, y, 3);
+          const top = kind === 'sand' ? ground[x] : soil;
+          const wet = (y - top) / (wY - top);
+          c = g > 0.9 ? p.sandLight : g < 0.08 ? mix(p.sand, p.sandDark, 0.7) : p.sand;
+          if (kind === 'sand' && y - top < 2) c = mix(c, p.sandLight, 0.4);
+          if (kind === 'grass' && y - soil < 2) c = mix(c, p.sandDark, 0.55);
+          if (wet + dith(x, y) * 0.2 > 0.72) c = mix(c, p.sandDark, 0.75);
+          if (wet > 0.9) c = mix(p.sandDark, p.seaDeep, 0.3);
+        }
+        f.fillStyle = css(c);
+        f.fillRect(x, y, 1, 1);
+      }
+      if (kind !== 'rock' && h2(x, 7, 7) < 0.02) {
+        f.fillStyle = css(mix(hex('#f4e8e0'), p.sandDark, p.darken));
+        f.fillRect(x, soil + 3 + Math.floor(h2(x, 8, 8) * Math.max(1, wY - soil - 6)), 2, 1);
+      }
+    }
+    if (kind === 'grass') {
+      for (let k2 = 0; k2 < W / 40; k2++) {
+        const sx = Math.floor(r() * W);
+        const sy = ground[sx] + 2 + Math.floor(r() * 3);
+        const sw = 2 + Math.floor(r() * 3);
+        f.fillStyle = css(p.stoneDark);
+        f.fillRect(sx, sy + 1, sw, 1);
+        f.fillStyle = css(p.stone);
+        f.fillRect(sx, sy, sw, 1);
+        f.fillStyle = css(p.stoneLight);
+        f.fillRect(sx, sy, 1, 1);
+      }
+      f.fillStyle = css(mix(p.woodDark, p.dirtDark, 0.4));
+      for (let k2 = 0; k2 < W / 40; k2++) {
+        let x = Math.floor(r() * W);
+        let y = gY + 2;
+        for (let j = 0; j < 8; j++) {
+          f.fillRect(x, y, 1, 1);
+          x += r() < 0.5 ? 1 : -1;
+          y += r() < 0.7 ? 1 : 0;
+        }
+      }
+      for (let x = 0; x < W; x++) {
+        const gy = ground[x];
+        f.fillStyle = css(p.grassDark);
+        f.fillRect(x, gy, 1, 2);
+        f.fillStyle = css(p.grass);
+        f.fillRect(x, gy - 1, 1, 1);
+        const blade = fbm(gn, x * 0.35, 3.3, 2);
+        if (blade > 0.5) {
+          const h = blade > 0.62 ? 3 : 2;
+          for (let j = 1; j <= h; j++) {
+            f.fillStyle = css(j === h ? p.grassLight : p.grass);
+            f.fillRect(x, gy - 1 - j, 1, 1);
+          }
+        }
+        if (r() < 0.04) {
+          f.fillStyle = css(mix(hex(FLOWERS[Math.floor(r() * FLOWERS.length)]), hex('#0a1020'), p.darken * 0.8));
+          f.fillRect(x, gy - 3, 1, 1);
+        }
+      }
+    } else if (kind === 'sand') {
+      // oyats : touffes d'herbe des dunes
+      for (let i = 0; i < W / 16; i++) {
+        const x = Math.floor(r() * W);
+        const gy = ground[x];
+        const n = 3 + Math.floor(r() * 4);
+        for (let j = 0; j < n; j++) {
+          const h = 3 + Math.floor(r() * 5);
+          const lean = r() < 0.5 ? -1 : 1;
+          for (let y = 0; y < h; y++) {
+            f.fillStyle = css(y > h - 2 ? p.grassLight : j % 2 ? p.grass : mix(p.grass, p.sand, 0.3));
+            f.fillRect(x + j - 2 + (y > h / 2 ? lean : 0), gy - y, 1, 1);
+          }
+        }
+      }
+    } else {
+      // flaques entre les rochers
+      for (let i = 0; i < W / 70; i++) {
+        const x = Math.floor(r() * W);
+        const w = 6 + Math.floor(r() * 8);
+        const y = ground[x] + 3;
+        f.fillStyle = css(mix(p.sea, p.skyMid, 0.35));
+        f.fillRect(x, y, w, 1);
+        f.fillStyle = css(mix(p.seaDeep, p.sea, 0.5));
+        f.fillRect(x + 1, y + 1, w - 2, 1);
+        f.fillStyle = css(p.seaLight, 0.8);
+        f.fillRect(x + 2, y, 2, 1);
+      }
+    }
+    return ground;
+  }
+
+  /** Construit le premier plan d'un lieu vu de près. */
+  private buildPlace(id: PlaceId, r: Rng): HTMLCanvasElement {
+    const W = this.LW + 2 * M;
+    const fg = document.createElement('canvas');
+    fg.width = W;
+    fg.height = this.LH;
+    const f = fg.getContext('2d')!;
+    this.props.lanterns = [];
+    this.props.cabin = { x: 0, y: 0, w: 0, h: 0 };
+    this.props.chimney = { x: -999, y: 0 };
+    this.props.flag = { x: 0, y: 0 };
+    this.props.mushrooms = [];
+    this.props.treeX = -999;
+    this.props.antenna = { x: -999, y: 0 };
+    this.props.lighthouse = { x: -999, y: 0 };
+    this.beamLayer = null;
+    this.closeBoat = { x: Math.round(M + this.LW * 0.36), y: this.wY + 10 };
+    if (id === 'station') this.buildStation(f, r);
+    else if (id === 'phare') this.buildPhare(f, r);
+    else if (id === 'ponton') this.buildPonton(f, r);
+    else if (id === 'menhirs') this.buildMenhirs(f, r);
+    else this.buildGrotte(f, r);
+    return fg;
+  }
+
+  private buildPhare(f: Ctx, r: Rng) {
+    const p = this.pal;
+    const phone = this.opts.layout === 'phone';
+    const ground = this.groundStrip(f, 'rock', r);
+    const X = (fx: number) => Math.round(M + fx * this.LW);
+    const G = (x: number) => ground[Math.max(0, Math.min(ground.length - 1, x))];
+    const N = (h: string) => this.nightCol(h);
+    const lit = this.nf > 0.4;
+    const ls = this.ls;
+    const tint = this.tint;
+    const shade = (c: RGB, q: number) => (q > 0.55 ? mix(c, tint, 0.3) : q > 0.2 ? c : q > -0.35 ? mix(c, hex('#0b0e1c'), 0.18) : mix(c, hex('#0b0e1c'), 0.42));
+    // --- la tour
+    const cx = X(phone ? 0.7 : 0.72);
+    let gb = this.LH;
+    for (let i = -16; i <= 16; i++) gb = Math.min(gb, G(cx + i));
+    gb += 2;
+    const H = Math.round(this.LH * (phone ? 0.5 : 0.6));
+    const bw = phone ? 24 : 34;
+    const tw = phone ? 16 : 22;
+    this.castShadow(f, cx - bw / 2, bw, H, G);
+    for (let j = 0; j < H; j++) {
+      const w = Math.round(bw + ((tw - bw) * j) / H);
+      const x0 = cx - Math.floor(w / 2);
+      const y = gb - j;
+      for (let i = 0; i < w; i++) {
+        const q = -(((i + 0.5) / w) * 2 - 1) * ls;
+        let c: RGB;
+        if (j < 10) c = (Math.floor(i / 5) + Math.floor(j / 3)) % 2 === 0 && j % 3 !== 0 ? N('#8e8980') : N(j % 3 === 0 ? '#5e5a54' : '#a29d94');
+        else c = Math.floor((j - 10) / 22) % 2 === 0 ? N('#f2ede2') : N('#c4402c');
+        if (j >= 10 && (j - 10) % 22 === 0) c = mix(c, hex('#0b0e1c'), 0.25);
+        let col = shade(c, q + (dith(i, j) - 0.5) * 0.15);
+        if (q > 0.7 && q < 0.85) col = mix(col, hex('#ffffff'), 0.18); // reflet
+        f.fillStyle = css(col);
+        f.fillRect(x0 + i, y, 1, 1);
+      }
+    }
+    // porte cintrée et marches
+    const dw = phone ? 6 : 8;
+    const dh = phone ? 11 : 15;
+    for (let j = 0; j < dh; j++)
+      for (let i = 0; i < dw; i++) {
+        const arch = j > dh - 3 && (i === 0 || i === dw - 1);
+        if (arch) continue;
+        f.fillStyle = css(i === 0 || i === dw - 1 || j === dh - 1 ? N('#2a1a12') : i % 2 ? N('#5a3a22') : N('#4a2e1a'));
+        f.fillRect(cx - dw / 2 + i, gb - 10 - j + 9, 1, 1);
+      }
+    f.fillStyle = css(N('#e8c060'));
+    f.fillRect(cx + dw / 2 - 2, gb - 6, 1, 1);
+    f.fillStyle = css(N('#8a857c'));
+    f.fillRect(cx - dw / 2 - 3, gb + 1, dw + 6, 2);
+    // fenêtres
+    for (const fr of [0.32, 0.55, 0.78]) {
+      const wy = gb - Math.round(H * fr);
+      f.fillStyle = css(N('#22242c'));
+      f.fillRect(cx - 2, wy - 6, 4, 7);
+      f.fillStyle = lit ? '#ffcf6a' : css(mix(p.skyMid, hex('#ffffff'), 0.3));
+      f.fillRect(cx - 1, wy - 5, 2, 5);
+      if (lit) this.glows.push({ x: cx, y: wy - 3, r: 8, rgb: '255,200,110', a: 0.3, layer: 'fg', always: false });
+    }
+    // balcon
+    const yG = gb - H;
+    const gw = tw + 12;
+    f.fillStyle = css(N('#22242c'));
+    f.fillRect(cx - gw / 2, yG, gw, 3);
+    f.fillStyle = css(N('#3a3d48'));
+    f.fillRect(cx - gw / 2, yG + 3, gw, 1);
+    for (let i = 0; i <= gw; i += 3) f.fillRect(cx - gw / 2 + i, yG - 6, 1, 6);
+    f.fillRect(cx - gw / 2, yG - 7, gw + 1, 1);
+    // lanterne vitrée et lentille
+    const lw = tw - 6;
+    const lh = phone ? 12 : 16;
+    for (let j = 0; j < lh; j++)
+      for (let i = 0; i < lw; i++) {
+        const mull = i % 5 === 0 || i === lw - 1;
+        let c: RGB;
+        if (mull) c = N('#22242c');
+        else if (lit) c = Math.abs(i - lw / 2) < 3 && j > 3 && j < lh - 3 ? hex('#fffbe8') : hex('#ffd77a');
+        else {
+          c = mix(p.skyMid, hex('#ffffff'), 0.25 + (i + j) * 0.012);
+          if ((i - j + 40) % 9 === 0) c = mix(c, hex('#ffffff'), 0.5);
+          if (Math.abs(i - lw / 2) < 3 && j > 4 && j < lh - 4) c = mix(hex('#c89a40'), p.skyMid, 0.3);
+        }
+        f.fillStyle = css(c);
+        f.fillRect(cx - Math.floor(lw / 2) + i, yG - 1 - lh + j, 1, 1);
+      }
+    // dôme, épi, girouette
+    const dy0 = yG - 1 - lh;
+    for (let j = 0; j < 6; j++) {
+      const w = lw + 4 - j * 3;
+      if (w <= 0) break;
+      for (let i = 0; i < w; i++) {
+        const q = -(((i + 0.5) / w) * 2 - 1) * ls;
+        f.fillStyle = css(shade(N(j === 0 ? '#6e2418' : '#a33a2a'), q));
+        f.fillRect(cx - Math.floor(w / 2) + i, dy0 - 1 - j, 1, 1);
+      }
+    }
+    f.fillStyle = css(N('#22242c'));
+    f.fillRect(cx, dy0 - 12, 1, 6);
+    f.fillRect(cx - 4, dy0 - 11, 9, 1);
+    f.fillRect(cx + 3, dy0 - 12, 2, 1);
+    this.props.lighthouse = { x: cx, y: yG - 1 - lh / 2 };
+    this.beamLayer = 'fg';
+    // --- maison du gardien
+    const hx = X(phone ? 0.3 : 0.4);
+    const hw = phone ? 46 : 70;
+    const wh = phone ? 24 : 34;
+    const rh = phone ? 18 : 26;
+    const x0 = hx - Math.floor(hw / 2);
+    let hb = this.LH;
+    for (let i = 0; i < hw; i++) hb = Math.min(hb, G(x0 + i));
+    hb += 1;
+    this.castShadow(f, x0, hw, wh + rh, G);
+    for (let i = 0; i < hw; i++) for (let y = hb; y <= G(x0 + i) + 1; y++) {
+      f.fillStyle = css(N((i + y) % 4 ? '#7c776e' : '#5e5a54'));
+      f.fillRect(x0 + i, y, 1, 1);
+    }
+    for (let j = 0; j < wh; j++)
+      for (let i = 0; i < hw; i++) {
+        const q = -(((i + 0.5) / hw) * 2 - 1) * ls * 0.7;
+        const quoin = (i < 4 || i >= hw - 4) && Math.floor(j / 4) % 2 === (i < 4 ? 0 : 1);
+        let c = N(quoin ? '#a8a294' : h2(i, j, 2) < 0.06 ? '#d8d0c0' : '#efe9dd');
+        if (j > wh - 3) c = mix(c, hex('#05070c'), 0.3);
+        f.fillStyle = css(shade(c, q));
+        f.fillRect(x0 + i, hb - 1 - j, 1, 1);
+      }
+    for (let j = 0; j < rh; j++) {
+      const w = hw + 6 - Math.round((j / rh) * (hw * 0.55));
+      for (let i = 0; i < w; i++) {
+        const q = -(((i + 0.5) / w) * 2 - 1) * ls;
+        const tile = (i + (Math.floor(j / 2) % 2) * 3) % 6 === 0 || j % 2 === 0;
+        f.fillStyle = css(shade(N(j === 0 ? '#2e323c' : tile ? '#3e4452' : '#55607a'), q));
+        f.fillRect(hx - Math.floor(w / 2) + i, hb - wh - 1 - j, 1, 1);
+      }
+    }
+    const chx = hx + Math.round(hw * 0.28 * (ls > 0 ? 1 : -1));
+    f.fillStyle = css(N('#7c776e'));
+    f.fillRect(chx, hb - wh - rh - 4, 6, rh * 0.6);
+    f.fillStyle = css(N('#5e5a54'));
+    f.fillRect(chx - 1, hb - wh - rh - 5, 8, 2);
+    this.props.chimney = { x: chx + 3, y: hb - wh - rh - 6 };
+    const door = hx - 4;
+    f.fillStyle = css(N('#2a2a30'));
+    f.fillRect(door - 1, hb - 17, 10, 17);
+    f.fillStyle = css(N('#3e6a8a'));
+    f.fillRect(door, hb - 16, 8, 16);
+    f.fillStyle = css(N('#2f5a78'));
+    for (let j = 0; j < 16; j += 4) f.fillRect(door, hb - 16 + j, 8, 1);
+    f.fillStyle = css(N('#e8c060'));
+    f.fillRect(door + 6, hb - 8, 1, 1);
+    for (const wx of [x0 + 9, x0 + hw - 19]) {
+      f.fillStyle = css(N('#2f6a8a'));
+      f.fillRect(wx - 3, hb - wh + 8, 3, 12);
+      f.fillRect(wx + 10, hb - wh + 8, 3, 12);
+      f.fillStyle = css(N('#22242c'));
+      f.fillRect(wx, hb - wh + 8, 10, 12);
+      f.fillStyle = lit ? '#ffcf6a' : css(mix(p.skyMid, hex('#ffffff'), 0.35));
+      f.fillRect(wx + 1, hb - wh + 9, 3, 4);
+      f.fillRect(wx + 6, hb - wh + 9, 3, 4);
+      f.fillRect(wx + 1, hb - wh + 14, 3, 5);
+      f.fillRect(wx + 6, hb - wh + 14, 3, 5);
+      f.fillStyle = css(N('#8a857c'));
+      f.fillRect(wx - 1, hb - wh + 20, 12, 2);
+      f.fillStyle = css(N('#e88a6a'));
+      for (let i = 0; i < 10; i += 2) f.fillRect(wx + i, hb - wh + 19, 1, 1);
+      if (lit) this.glows.push({ x: wx + 5, y: hb - wh + 14, r: 16, rgb: '255,190,100', a: 0.3, layer: 'fg', always: false });
+    }
+    this.props.lanterns.push({ x: door + 11, y: hb - 20 });
+    f.fillStyle = css(N('#22242c'));
+    f.fillRect(door + 10, hb - 21, 3, 1);
+    // rochers battus par les vagues
+    for (const fx of phone ? [0.06, 0.48, 0.95] : [0.05, 0.2, 0.55, 0.9, 0.98]) this.drawBoulder(f, X(fx), this.wY, 7 + Math.floor(r() * 8), 5 + Math.floor(r() * 6));
+    this.splashSpots = (phone ? [0.06, 0.48, 0.95] : [0.05, 0.2, 0.55, 0.9]).map((fx) => X(fx));
+  }
+
+  private buildPonton(f: Ctx, r: Rng) {
+    const p = this.pal;
+    const phone = this.opts.layout === 'phone';
+    const ground = this.groundStrip(f, 'sand', r);
+    const X = (fx: number) => Math.round(M + fx * this.LW);
+    const G = (x: number) => ground[Math.max(0, Math.min(ground.length - 1, x))];
+    const N = (h: string) => this.nightCol(h);
+    const lit = this.nf > 0.4;
+    const ls = this.ls;
+    const W = this.LW + 2 * M;
+    // ponton : planches sur pilotis jusqu'au large
+    const px0 = X(phone ? 0.52 : 0.5);
+    const deck = this.gY - 4;
+    this.castShadow(f, px0, W - px0, 6, G);
+    for (let x = px0; x < W; x++) {
+      if ((x - px0) % 14 === 0) {
+        f.fillStyle = css(N('#3a2618'));
+        f.fillRect(x, deck, 2, this.wY - deck);
+        f.fillStyle = css(N('#4a3220'));
+        f.fillRect(x, deck - 4, 2, 4);
+      }
+      const plank = Math.floor((x - px0) / 4) % 2;
+      f.fillStyle = css(N(plank ? '#9a7048' : '#8a6440'));
+      f.fillRect(x, deck, 1, 2);
+      f.fillStyle = css(N('#4a3220'));
+      f.fillRect(x, deck + 2, 1, 1);
+      if ((x - px0) % 4 === 0) {
+        f.fillStyle = css(N('#5c4028'));
+        f.fillRect(x, deck, 1, 2);
+      }
+    }
+    f.fillStyle = css(N('#5c4028'));
+    f.fillRect(px0, deck - 5, W - px0, 1);
+    // lanterne au bout du ponton
+    const lpx = X(phone ? 0.9 : 0.84);
+    this.drawPost(f, lpx, deck);
+    this.props.lanterns.push({ x: lpx + 3, y: deck - 17 });
+    // goélands posés sur les pilotis
+    for (const gx of [px0 + 28, px0 + 70]) {
+      f.fillStyle = css(N('#f4f2ea'));
+      f.fillRect(gx, deck - 7, 3, 2);
+      f.fillRect(gx + 2, deck - 8, 1, 1);
+      f.fillStyle = css(N('#e8a040'));
+      f.fillRect(gx + 3, deck - 8, 1, 1);
+    }
+    // cabane de pêcheur sur pilotis
+    const hx = X(phone ? 0.24 : 0.27);
+    const hw = phone ? 40 : 54;
+    const wh = phone ? 22 : 30;
+    const x0 = hx - Math.floor(hw / 2);
+    const hb = G(hx) - 6;
+    this.castShadow(f, x0, hw, wh + 14, G);
+    for (const sx of [x0 + 2, x0 + hw - 4, x0 + Math.floor(hw / 2)]) {
+      f.fillStyle = css(N('#3a2618'));
+      f.fillRect(sx, hb, 2, G(sx) - hb + 1);
+    }
+    for (let j = 0; j < wh; j++)
+      for (let i = 0; i < hw; i++) {
+        const q = ls > 0 ? i / hw : 1 - i / hw;
+        let c = N(Math.floor(i / 4) % 3 === 0 ? '#6a7888' : Math.floor(i / 4) % 3 === 1 ? '#7a8898' : '#647282');
+        if (i % 4 === 0) c = N('#4a5462');
+        if (h2(i, j, 9) < 0.05) c = mix(c, hex('#a89a80'), 0.5);
+        f.fillStyle = css(mix(c, hex('#0b0e1c'), q * 0.3));
+        f.fillRect(x0 + i, hb - j, 1, 1);
+      }
+    // toit de tôle en pente
+    for (let i = -3; i < hw + 3; i++) {
+      const rise = Math.round(((ls > 0 ? hw - i : i) / hw) * 7);
+      const yy = hb - wh - 1 - rise;
+      for (let y = yy + 2; y < hb - wh + 1; y++) {
+        if (i < 0 || i >= hw) break;
+        f.fillStyle = css(N('#647282'));
+        f.fillRect(x0 + i, y, 1, 1);
+      }
+      f.fillStyle = css(N(i % 3 === 0 ? '#5a4a44' : h2(i, 1, 3) < 0.15 ? '#9a5a3a' : '#7a6a64'));
+      f.fillRect(x0 + i, yy, 1, 2);
+    }
+    // porte, fenêtre, filets et flotteurs
+    f.fillStyle = css(N('#3a3f4c'));
+    f.fillRect(x0 + 6, hb - 18, 9, 18);
+    f.fillStyle = css(N('#2a2e38'));
+    f.fillRect(x0 + 7, hb - 17, 7, 17);
+    f.fillStyle = css(N('#22242c'));
+    f.fillRect(x0 + hw - 18, hb - wh + 8, 10, 8);
+    f.fillStyle = lit ? '#ffcf6a' : css(mix(p.skyMid, hex('#ffffff'), 0.3));
+    f.fillRect(x0 + hw - 17, hb - wh + 9, 8, 6);
+    if (lit) this.glows.push({ x: x0 + hw - 13, y: hb - wh + 12, r: 16, rgb: '255,190,100', a: 0.3, layer: 'fg', always: false });
+    const netX = ls > 0 ? x0 + hw + 2 : x0 - 16;
+    for (let j = 0; j < 18; j++)
+      for (let i = 0; i < 14; i++) if ((i + j) % 3 === 0 || (i - j + 30) % 3 === 0) {
+        f.fillStyle = css(N('#a8a08a'), 0.8);
+        f.fillRect(netX + i, hb - wh + 4 + j + Math.round(Math.sin(i * 0.4) * 1.5), 1, 1);
+      }
+    for (let i = 0; i < 4; i++) {
+      f.fillStyle = css(N(i % 2 ? '#f2ede2' : '#d84a34'));
+      f.fillRect(netX + 1 + i * 4, hb - wh + 3, 2, 2);
+    }
+    // tonneaux, caisses, barque retournée
+    const cxB = x0 + hw + (ls > 0 ? 20 : -30);
+    for (let i = 0; i < 2; i++)
+      for (let j = 0; j < 7; j++) {
+        f.fillStyle = css(j === 1 || j === 5 ? N('#4a4a52') : N(i ? '#7c5838' : '#8a6440'));
+        f.fillRect(cxB + i * 7, G(cxB) - 7 + j, 6, 1);
+      }
+    f.fillStyle = css(N('#9a7a4a'));
+    f.fillRect(cxB + 15, G(cxB + 15) - 6, 8, 6);
+    f.fillStyle = css(N('#6a4a2a'));
+    f.fillRect(cxB + 15, G(cxB + 15) - 6, 8, 1);
+    f.fillRect(cxB + 18, G(cxB + 15) - 6, 1, 6);
+    const bx = X(0.07);
+    for (let i = 0; i < 26; i++) {
+      const hgt = Math.round(5 * Math.sin(((i + 0.5) / 26) * Math.PI));
+      f.fillStyle = css(N(i % 2 ? '#3a6a8a' : '#356282'));
+      f.fillRect(bx + i, G(bx + i) - hgt, 1, hgt);
+      f.fillStyle = css(N('#e8e0d0'));
+      f.fillRect(bx + i, G(bx + i) - hgt, 1, 1);
+    }
+    this.closeBoat = { x: X(phone ? 0.95 : 0.93), y: this.wY + 8 };
+  }
+
+  private buildMenhirs(f: Ctx, r: Rng) {
+    const p = this.pal;
+    const phone = this.opts.layout === 'phone';
+    const ground = this.groundStrip(f, 'grass', r);
+    const X = (fx: number) => Math.round(M + fx * this.LW);
+    const G = (x: number) => ground[Math.max(0, Math.min(ground.length - 1, x))];
+    const LX = -this.ls * 0.62;
+    const stones = phone ? [0.12, 0.32, 0.68, 0.88] : [0.1, 0.22, 0.35, 0.65, 0.78, 0.9];
+    const gn2 = makeNoise2D(313);
+    // herbes hautes
+    for (let i = 0; i < this.LW / 6; i++) {
+      const x = Math.floor(r() * (this.LW + 2 * M));
+      const h = 4 + Math.floor(r() * 6);
+      for (let y = 0; y < h; y++) {
+        f.fillStyle = css(y > h - 2 ? p.grassLight : p.grass);
+        f.fillRect(x + (y > h * 0.6 ? 1 : 0), G(x) - 1 - y, 1, 1);
+      }
+    }
+    stones.forEach((fx, si) => {
+      const cx = X(fx);
+      const hgt = Math.round((phone ? 26 : 34) + r() * (phone ? 14 : 22));
+      const w = Math.round(9 + r() * 7);
+      const gb = G(cx) + 2;
+      this.castShadow(f, cx - w / 2, w, hgt, G);
+      for (let j = 0; j < hgt; j++) {
+        const u = j / hgt;
+        const ww = Math.round(w * (u > 0.8 ? Math.sqrt(1 - ((u - 0.8) / 0.2) ** 2) : 1 - u * 0.15) + (h2(cx, j, 5) - 0.5) * 2);
+        for (let i = 0; i < ww; i++) {
+          const nx = ((i + 0.5) / ww) * 2 - 1;
+          let c = this.rockCol(cx * 3 + i, j + si * 50, nx * 0.9 + (fbm(gn2, i * 0.2, j * 0.08 + si, 2) - 0.5) * 0.8, u > 0.85 ? -0.8 : -0.15, LX, -0.78, this.tint);
+          if (u < 0.25) c = mix(c, hex('#0b0e1c'), (0.25 - u) * 0.8);
+          if (h2(cx + i, Math.floor(j / 3), 8) < 0.04 && u > 0.2) c = mix(c, p.grass, 0.5); // mousse
+          if (h2(cx + i, j, 6) < 0.05) c = mix(c, hex('#c8c060'), 0.5); // lichen
+          if (j < 3) c = mix(c, p.grassDark, 0.4);
+          f.fillStyle = css(c);
+          f.fillRect(cx - Math.floor(ww / 2) + i, gb - j, 1, 1);
+        }
+      }
+      // spirale gravée (luit la nuit)
+      if (si % 2 === 0) {
+        const sy = gb - Math.round(hgt * 0.55);
+        const pts: [number, number][] = [];
+        for (let a = 0; a < Math.PI * 4; a += 0.35) pts.push([Math.round(cx + Math.cos(a) * a * 0.32), Math.round(sy + Math.sin(a) * a * 0.32)]);
+        const glow = this.nf > 0.4;
+        f.fillStyle = glow ? '#7ef0e0' : css(mix(p.stoneDark, hex('#05070c'), 0.3));
+        for (const [x, y] of pts) f.fillRect(x, y, 1, 1);
+        if (glow) this.glows.push({ x: cx, y: sy, r: 14, rgb: '126,240,224', a: 0.45, layer: 'fg', always: false });
+      }
+    });
+    // dolmen central
+    const ax = X(0.5);
+    const ag = G(ax);
+    for (const dx of [-14, 10]) {
+      for (let j = 0; j < 12; j++)
+        for (let i = 0; i < 5; i++) {
+          f.fillStyle = css(this.rockCol(ax + dx + i + 900, j, (i / 5) * 2 - 1, -0.2, LX, -0.78, this.tint));
+          f.fillRect(ax + dx + i, ag - 12 + j + 1, 1, 1);
+        }
+    }
+    for (let j = 0; j < 6; j++)
+      for (let i = -20; i < 20; i++) {
+        f.fillStyle = css(this.rockCol(ax + i + 1200, j + 30, i / 20, j < 2 ? -1 : -0.2, LX, -0.78, this.tint));
+        f.fillRect(ax + i, ag - 17 + j, 1, 1);
+      }
+    this.castShadow(f, ax - 20, 40, 18, G);
+    // fleurs sauvages
+    for (let i = 0; i < this.LW / 8; i++) {
+      const x = Math.floor(r() * (this.LW + 2 * M));
+      f.fillStyle = css(mix(hex(FLOWERS[i % FLOWERS.length]), hex('#0a1020'), p.darken * 0.8));
+      f.fillRect(x, G(x) - 2 - Math.floor(r() * 3), 1, 1);
+    }
+  }
+
+  private buildGrotte(f: Ctx, r: Rng) {
+    const p = this.pal;
+    const phone = this.opts.layout === 'phone';
+    const ground = this.groundStrip(f, 'rock', r);
+    const W = this.LW + 2 * M;
+    const X = (fx: number) => Math.round(M + fx * this.LW);
+    const LX = -this.ls * 0.62;
+    const gn = makeNoise2D(919);
+    // falaise
+    const c0 = X(phone ? 0.34 : 0.46);
+    const maxH = Math.round(this.LH * (phone ? 0.42 : 0.46));
+    const ctop: number[] = [];
+    for (let x = 0; x < W; x++) {
+      const u = clamp((x - c0) / (this.LW * 0.14));
+      const hgt = u <= 0 ? 0 : Math.round(maxH * Math.pow(u, 0.7) * (0.85 + 0.3 * fbm(gn, x * 0.03, 1.1, 3)));
+      ctop.push(ground[x] - hgt);
+    }
+    const mouthX = X(phone ? 0.68 : 0.7);
+    const mw = phone ? 34 : 52;
+    const mh = phone ? 30 : 42;
+    const mouth = (x: number, y: number) => {
+      const dx = (x - mouthX) / (mw / 2);
+      const dy = (ground[x] - y) / mh;
+      return dy >= 0 && dx * dx + dy * dy * (dy > 0.4 ? 1 : 0.3) < 1 && dy < 1;
+    };
+    for (let x = 0; x < W; x++) {
+      for (let y = ctop[x]; y < ground[x]; y++) {
+        if (mouth(x, y)) continue;
+        const sl = (ctop[Math.min(W - 1, x + 3)] - ctop[Math.max(0, x - 3)]) / 6;
+        const depth = (y - ctop[x]) / Math.max(1, ground[x] - ctop[x]);
+        // contreforts verticaux, strates obliques, base plus sombre et humide
+        const col = fbm(gn, x * 0.045, 0.5, 3) - 0.5;
+        const strata = Math.sin(y * 0.35 + x * 0.06 + fbm(gn, x * 0.02, y * 0.02, 2) * 6);
+        let c = this.rockCol(x + 2000, y, clamp(sl * 1.5, -1, 1) + col * 2.2, -0.2 - (1 - depth) * 0.3, LX, -0.78, this.tint);
+        if (strata > 0.92) c = mix(c, hex('#0b0e1c'), 0.25);
+        if (depth > 0.75) c = mix(c, mix(p.seaDeep, hex('#0b0e1c'), 0.5), (depth - 0.75) * 1.4);
+        if (fbm(gn, x * 0.15, y * 0.02, 2) > 0.62 && depth < 0.6) c = mix(c, p.leafDark, 0.35); // coulures de mousse
+        if (y - ctop[x] < 2 && ctop[x] < ground[x] - 3) c = y === ctop[x] ? p.grassLight : p.grass;
+        f.fillStyle = css(c);
+        f.fillRect(x, y, 1, 1);
+      }
+      // lierre qui pend du haut de la falaise
+      if (ctop[x] < ground[x] - 10 && h2(x, 3, 3) < 0.18) {
+        const len = 3 + Math.floor(h2(x, 4, 4) * 14);
+        for (let j = 0; j < len; j++) {
+          f.fillStyle = css(j % 3 === 0 ? p.leafLight : p.leaf);
+          f.fillRect(x, ctop[x] + 1 + j, 1, 1);
+        }
+      }
+    }
+    // intérieur de la grotte : obscurité, cristaux, champignons
+    for (let x = mouthX - mw / 2; x <= mouthX + mw / 2; x++)
+      for (let y = ground[x] - mh; y < ground[x]; y++) {
+        if (!mouth(x, y)) continue;
+        const d = Math.hypot((x - mouthX) / (mw / 2), (ground[x] - y) / mh);
+        f.fillStyle = css(mix(hex('#04060e'), hex('#16203a'), clamp(d * 1.1 - 0.2)));
+        f.fillRect(x, y, 1, 1);
+      }
+    const cr = mulberry32(31);
+    for (let i = 0; i < 9; i++) {
+      const x = Math.round(mouthX - mw * 0.38 + cr() * mw * 0.76);
+      const h = 3 + Math.floor(cr() * 7);
+      const col = cr() < 0.5 ? ['#5fe0d0', '#a8fff4', '#2a8a84'] : ['#b090ff', '#e4d4ff', '#6a4ab8'];
+      for (let j = 0; j < h; j++) {
+        const w = Math.max(1, Math.round((1 - j / h) * 2));
+        f.fillStyle = col[j === h - 1 ? 1 : 0];
+        f.fillRect(x - Math.floor(w / 2), ground[x] - 1 - j, w, 1);
+        f.fillStyle = col[2];
+        f.fillRect(x + Math.ceil(w / 2), ground[x] - 1 - j, 1, 1);
+      }
+      this.glows.push({ x, y: ground[x] - h, r: 10, rgb: col === undefined ? '95,224,208' : col[0] === '#5fe0d0' ? '95,224,208' : '176,144,255', a: 0.4, layer: 'fg', always: true });
+    }
+    // stalactites
+    for (let i = 0; i < 7; i++) {
+      const x = Math.round(mouthX - mw * 0.35 + (i / 6) * mw * 0.7);
+      let yTop = ground[x] - mh;
+      while (yTop < ground[x] && mouth(x, yTop) === false) yTop++;
+      const len = 3 + Math.floor(cr() * 6);
+      for (let j = 0; j < len; j++) {
+        f.fillStyle = css(mix(p.stoneDark, hex('#05070c'), 0.3));
+        f.fillRect(x - (j < len / 2 ? 1 : 0), yTop + j, j < len / 2 ? 2 : 1, 1);
+      }
+      this.drips.push({ x, y: yTop + len });
+    }
+    this.glows.push({ x: mouthX, y: ground[mouthX] - mh * 0.35, r: mw * 0.9, rgb: '95,224,208', a: 0.22, layer: 'fg', always: true });
+    for (const fx of phone ? [0.05, 0.2] : [0.06, 0.16, 0.3]) this.drawBoulder(f, X(fx), this.wY, 6 + Math.floor(r() * 7), 4 + Math.floor(r() * 5));
+    this.splashSpots = (phone ? [0.05, 0.2] : [0.06, 0.16, 0.3]).map((fx) => X(fx));
+  }
+
   private drawPost(f: Ctx, x: number, gy: number) {
     const p = this.pal;
     f.fillStyle = css(p.woodDark);
@@ -1324,6 +2319,18 @@ export class IslandScene {
         zp.splice(zp.indexOf(c), 1);
       }
     }
+    this.tiny = [];
+    if (!this.opts.place) {
+      const land = chosen.filter((c) => c.zone === 'land');
+      const pts = this.placePts;
+      if (pts.length)
+        land.forEach((c, i) => {
+          const pt = pts[i % pts.length];
+          this.tiny.push({ c, home: pt.x, x: pt.x + (r() - 0.5) * 18, y: pt.y, flat: pt.id === 'grotte', dir: r() < 0.5 ? 1 : -1, t: r() * 5, walk: r() < 0.5, timer: r() * 3 });
+        });
+      this.inst = chosen.filter((c) => c.zone !== 'land').map((c) => this.makeInst(c));
+      return;
+    }
     this.inst = chosen.map((c) => this.makeInst(c));
   }
 
@@ -1356,7 +2363,7 @@ export class IslandScene {
 
   private rotate() {
     this.rotateTimer = 22 + this.rng() * 18;
-    const cands = this.inst.filter((k) => k.c.zone !== 'sea' || k.state === 'under');
+    const cands = this.inst.filter((k) => (k.c.zone !== 'sea' || k.state === 'under') && (k.c.zone !== 'land' || !!this.opts.place));
     if (!cands.length) return;
     const old = cands[Math.floor(this.rng() * cands.length)];
     const shown = new Set(this.inst.map((k) => k.c.id));
@@ -1552,30 +2559,43 @@ export class IslandScene {
     }
     b.globalAlpha = 1;
     if (this.opts.veilleur > 0) this.drawVeilleur();
+    const close = !!this.opts.place && !!this.fgL;
     this.drawIsland();
     this.drawSeaShimmer();
-    if (this.nf > 0.45) this.drawBeam();
-    for (const k of this.inst) this.updateInst(k, dt);
+    if (this.nf > 0.45 && this.beamLayer === 'isl') this.drawBeam();
+    for (const k of this.inst) if (close || k.c.zone !== 'land') this.updateInst(k, dt);
     for (const k of this.inst) if (k.c.zone === 'sea') this.drawInst(k, this.off.isl + M);
     for (const k of this.inst) if (k.c.zone === 'air') this.drawInst(k, this.off.isl + M);
     this.updateRare(dt);
-    const ft = this.itC.getContext('2d')!;
-    ft.clearRect(0, 0, this.itC.width, this.itC.height);
-    ft.drawImage(this.fgL, 0, 0);
-    this.cloudShadows(ft, this.gY - 6, 14, 0);
-    b.drawImage(this.itC, this.off.fg, 0);
-    this.drawShoreWaves();
-    this.drawFlag();
-    for (const k of this.inst) if (k.c.zone === 'land') this.drawInst(k, this.off.fg + M);
+    if (close) {
+      const ft = this.itC.getContext('2d')!;
+      ft.clearRect(0, 0, this.itC.width, this.itC.height);
+      ft.drawImage(this.fgL!, 0, 0);
+      this.cloudShadows(ft, this.gY - 6, 14, 0);
+      b.drawImage(this.itC, this.off.fg, 0);
+      this.drawShoreWaves();
+      if (this.props.flag.x) this.drawFlag();
+      for (const k of this.inst) if (k.c.zone === 'land') this.drawInst(k, this.off.fg + M);
+      if (this.nf > 0.45 && this.beamLayer === 'fg') this.drawBeam();
+      this.drawPlaceLife(dt);
+    } else {
+      this.drawMarkers();
+      this.drawSail(dt);
+    }
     this.rotateTimer -= dt;
     if (this.rotateTimer <= 0) this.rotate();
     this.updateParticles(dt);
     if (this.weather.rain > 0) this.drawRain(dt);
-    if (this.weather.fog > 0.05) this.drawFog();
+    const fog = this.opts.place === 'menhirs' ? Math.max(0.55, this.weather.fog) : this.weather.fog;
+    if (fog > 0.05) this.drawFog(fog);
     this.drawLights();
-    this.drawReflection();
+    if (close) {
+      this.drawReflection();
+      this.drawSailboat(b, this.closeBoat.x + this.off.fg, this.closeBoat.y, this.opts.layout === 'phone' ? 0.6 : 0.8, 1, t);
+    }
     this.drawWaterLights();
     this.drawGrade();
+    this.drawTransition(dt);
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1588,7 +2608,7 @@ export class IslandScene {
     it.clearRect(0, 0, this.itC.width, this.itC.height);
     it.drawImage(this.islL, 0, 0);
     this.cloudShadows(it, this.bY - 20, 26, 0);
-    this.drawIslandLife(it);
+    if (!this.opts.place) this.drawIslandLife(it);
     b.drawImage(this.itC, this.off.isl, 0);
     // reflet de l'île (et du ciel) dans la mer, ondulé
     const { bY, gY, t } = this;
@@ -1633,7 +2653,9 @@ export class IslandScene {
   private drawIslandLife(c: Ctx) {
     const { t, pal: p } = this;
     const night = (h: string) => css(mix(hex(h), hex('#0b1222'), Math.min(0.75, p.darken * 1.35)));
+    this.drawTiny(c);
     // barque
+    if (this.props.pier.x < -900) return this.drawGulls(c);
     const bx = this.props.pier.x;
     const by = this.props.pier.y + Math.round(Math.sin(t * 1.3) * 0.8);
     const tilt = Math.sin(t * 1.3 + 0.8) > 0.4 ? 1 : 0;
@@ -1667,8 +2689,15 @@ export class IslandScene {
       c.fillStyle = night('#2a2a30');
       c.fillRect(sh.dir > 0 ? xi + 3 : xi - 1, g - 2 + head, 1, 1);
     }
-    // goélands
+    this.drawGulls(c);
+  }
+
+  private drawGulls(c: Ctx) {
+    const { t, pal: p } = this;
+    const night = (h: string) => css(mix(hex(h), hex('#0b1222'), Math.min(0.75, p.darken * 1.35)));
     const lh = this.props.lighthouse;
+    if (lh.x > -900 && this.rng() < 0.05 && this.props.ichim.x > -900) this.parts.push({ x: this.props.ichim.x, y: this.props.ichim.y, vx: 0.6 + this.weather.wind * 2, vy: -2.5, life: 0, max: 4, kind: 'ismoke' });
+    if (lh.x < -900) return;
     for (let i = 0; i < 3; i++) {
       const a = t * (0.35 + i * 0.07) + i * 2.1;
       const gx = Math.round(lh.x + Math.cos(a) * (16 + i * 7));
@@ -1681,7 +2710,141 @@ export class IslandScene {
       c.fillRect(gx - 2, gy + (up ? -2 : 1), 1, 1);
       c.fillRect(gx + 2, gy + (up ? -2 : 1), 1, 1);
     }
-    if (this.rng() < 0.05) this.parts.push({ x: this.props.ichim.x, y: this.props.ichim.y, vx: 0.6 + this.weather.wind * 2, vy: -2.5, life: 0, max: 4, kind: 'ismoke' });
+  }
+
+  /** Les créatures vues de loin : minuscules, elles vont et viennent autour des lieux. */
+  private drawTiny(c: Ctx) {
+    const dt = 1 / 60;
+    const darken = Math.round(this.pal.darken * 0.9 * 20) / 20;
+    c.save();
+    c.imageSmoothingEnabled = false;
+    for (const tc of this.tiny) {
+      tc.t += dt;
+      tc.timer -= dt;
+      if (tc.timer <= 0) {
+        tc.walk = !tc.walk;
+        tc.timer = tc.walk ? 2 + this.rng() * 3 : 1 + this.rng() * 2.5;
+        if (tc.walk && this.rng() < 0.4) tc.dir = -tc.dir;
+      }
+      if (tc.walk) {
+        tc.x += tc.dir * 0.07;
+        if (Math.abs(tc.x - tc.home) > 13) tc.dir = tc.x > tc.home ? -1 : 1;
+      }
+      const xi = Math.round(tc.x);
+      const g = tc.flat ? tc.y : this.topArr[Math.max(0, Math.min(this.topArr.length - 1, xi - this.islX0))] ?? tc.y;
+      const frame = tc.walk ? Math.floor(tc.t * 7) % 4 : tc.t % 3.4 < 0.14 ? 4 : 0;
+      const sp = spriteCanvas(tc.c, frame, darken);
+      const S = 11;
+      c.save();
+      c.translate(xi, g - S + 1);
+      if (tc.dir < 0) {
+        c.translate(S, 0);
+        c.scale(-1, 1);
+      }
+      c.drawImage(sp, 0, 0, 32, 32, 0, 0, S, S);
+      c.restore();
+    }
+    c.restore();
+  }
+
+  /** Repères au-dessus des lieux où l'on peut accoster. */
+  private drawMarkers() {
+    const b = this.b;
+    this.placePts.forEach((pt, i) => {
+      const hov = this.hoverId === pt.id;
+      const x = pt.x + this.off.isl;
+      const y = Math.round(pt.y - 16 - (hov ? 2 : 0) + Math.sin(this.t * 2 + i) * 1.5);
+      b.fillStyle = 'rgba(10,14,30,0.55)';
+      for (let d = 2; d < 9; d += 2) b.fillRect(x, y + 3 + d, 1, 1);
+      b.fillStyle = 'rgba(10,14,30,0.75)';
+      b.fillRect(x - 1, y - 3, 3, 1);
+      b.fillRect(x - 2, y - 2, 5, 3);
+      b.fillRect(x - 1, y + 1, 3, 1);
+      b.fillRect(x, y + 2, 1, 1);
+      b.fillStyle = hov ? '#ffcf5a' : '#fff6dc';
+      b.fillRect(x - 1, y - 2, 3, 3);
+      b.fillRect(x, y - 3 + 1, 1, 1);
+      b.fillStyle = hov ? '#ffffff' : '#ffcf5a';
+      b.fillRect(x, y - 1, 1, 1);
+      if (hov) {
+        const rr = 6 + (this.t * 8) % 6;
+        b.fillStyle = `rgba(255,207,90,${0.6 - ((this.t * 8) % 6) / 10})`;
+        for (let a = 0; a < 16; a++) b.fillRect(Math.round(x + Math.cos((a / 16) * Math.PI * 2) * rr), Math.round(y + Math.sin((a / 16) * Math.PI * 2) * rr * 0.6), 1, 1);
+      }
+    });
+  }
+
+  /** Le voilier au mouillage, ou en route vers un lieu. */
+  private drawSail(dt: number) {
+    const b = this.b;
+    const phone = this.opts.layout === 'phone';
+    const base = phone ? 0.75 : 1;
+    const sl = this.sail;
+    if (!sl) {
+      this.drawSailboat(b, this.boatHome.x, this.boatHome.y, base, 1, this.t);
+      return;
+    }
+    sl.t += dt;
+    const u = clamp(sl.t / sl.dur);
+    const e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+    const cx = (sl.x0 + sl.x1) / 2 + (sl.x1 - sl.x0) * 0.15;
+    const cy = sl.y0 - (sl.y0 - sl.y1) * 0.2;
+    const x = (1 - e) ** 2 * sl.x0 + 2 * (1 - e) * e * cx + e * e * sl.x1;
+    const y = (1 - e) ** 2 * sl.y0 + 2 * (1 - e) * e * cy + e * e * sl.y1;
+    const sc = base * (1 - 0.78 * Math.pow(e, 0.8));
+    const dir = sl.x1 >= sl.x0 ? 1 : -1;
+    if (this.rng() < 0.8) this.parts.push({ x: x - dir * 12 * sc + (this.rng() - 0.5) * 2, y: y + 1, vx: -dir * 2, vy: 0, life: 0, max: 1.6 * sc + 0.4, kind: 'wake' });
+    this.drawSailboat(b, x, y, sc, dir, this.t);
+    if (u >= 1 && !sl.done) {
+      sl.done = true;
+      this.cb.onArrive?.(sl.id);
+    }
+  }
+
+  /** Vie propre à chaque lieu vu de près : goélands, gouttes, embruns. */
+  private drawPlaceLife(dt: number) {
+    const b = this.b;
+    const r = this.rng;
+    if (this.opts.place === 'phare') {
+      const lh = this.props.lighthouse;
+      for (let i = 0; i < 4; i++) {
+        const a = this.t * (0.3 + i * 0.05) + i * 1.7;
+        const gx = Math.round(lh.x + this.off.fg + Math.cos(a) * (40 + i * 16));
+        const gy = Math.round(lh.y + 10 + i * 8 + Math.sin(a * 2) * 5);
+        const up = Math.floor(this.t * (4 + i)) % 2 === 0;
+        b.fillStyle = this.nf > 0.6 ? 'rgba(40,46,64,0.9)' : css(this.nightCol('#f4f2ea'));
+        b.fillRect(gx - 1, gy, 3, 1);
+        b.fillRect(gx - 3, gy + (up ? -2 : 1), 2, 1);
+        b.fillRect(gx + 2, gy + (up ? -2 : 1), 2, 1);
+        b.fillRect(gx - 5, gy + (up ? -3 : 2), 2, 1);
+        b.fillRect(gx + 4, gy + (up ? -3 : 2), 2, 1);
+      }
+    }
+    for (const x of this.splashSpots)
+      if (r() < dt * 1.2) for (let i = 0; i < 10; i++) this.parts.push({ x: x + (r() - 0.5) * 10, y: this.wY - 3, vx: (r() - 0.5) * 18, vy: -14 - r() * 22, life: 0, max: 0.9, kind: 'spray' });
+    for (const d of this.drips) if (r() < dt * 0.5) this.parts.push({ x: d.x, y: d.y, vx: 0, vy: 2, life: 0, max: 1.2, kind: 'drip' });
+  }
+
+  private drawTransition(dt: number) {
+    const tr = this.trans;
+    if (!tr || !this.prevC) return;
+    const b = this.b;
+    tr.t += Math.max(dt, this.opts.reducedMotion ? 0.05 : 0);
+    const u = clamp(tr.t / tr.dur);
+    const e = u * u * (3 - 2 * u);
+    b.save();
+    b.imageSmoothingEnabled = false;
+    b.globalAlpha = 1 - e;
+    if (tr.kind === 'zoom') {
+      const z = 1 + e * 2.6;
+      b.drawImage(this.prevC, tr.zx - tr.zx * z, tr.zy - tr.zy * z, this.LW * z, this.LH * z);
+    } else if (tr.kind === 'slide') b.drawImage(this.prevC, Math.round(-tr.dir * e * this.LW * 0.55), 0);
+    else b.drawImage(this.prevC, 0, 0);
+    b.restore();
+    if (u >= 1) {
+      this.trans = null;
+      this.prevC = null;
+    }
   }
 
   /** Vagues qui montent et redescendent sur le sable de la rive. */
@@ -1709,13 +2872,18 @@ export class IslandScene {
     const { wY, LH, t } = this;
     b.save();
     b.globalCompositeOperation = 'lighter';
+    const close = !!this.opts.place;
+    const y0 = close ? wY : this.bY + 2;
+    const y1 = close ? LH : Math.min(LH, this.bY + 70);
     if (this.nf > 0.35) {
       const s = clamp((this.nf - 0.35) * 2);
-      const srcs = this.props.lanterns.map((l) => ({ x: l.x + this.off.fg, rgb: '255,180,90', a: 0.5 }));
-      srcs.push({ x: this.props.cabin.x + this.off.fg + Math.round(this.props.cabin.w * 0.55) + 4, rgb: '140,215,255', a: 0.35 });
+      const srcs = close ? this.props.lanterns.map((l) => ({ x: l.x + this.off.fg, rgb: '255,180,90', a: 0.5 })) : [];
+      if (close && this.props.cabin.w) srcs.push({ x: this.props.cabin.x + this.off.fg + Math.round(this.props.cabin.w * 0.55) + 4, rgb: '140,215,255', a: 0.35 });
+      for (const g of this.glows) if (g.layer === (close ? 'fg' : 'isl')) srcs.push({ x: g.x + (close ? this.off.fg : this.off.isl), rgb: g.rgb, a: 0.35 });
+      if (!close && this.props.lighthouse.x > -900) srcs.push({ x: this.props.lighthouse.x + this.off.isl, rgb: '255,220,140', a: 0.45 });
       for (const l of srcs)
-        for (let y = wY + 1; y < LH; y += 2) {
-          const u = (y - wY) / (LH - wY);
+        for (let y = y0 + 1; y < y1; y += 2) {
+          const u = (y - y0) / (y1 - y0);
           if (Math.sin(y * 1.7 + t * 3 + l.x) < -0.2) continue;
           const wdt = 1 + Math.round(u * 4 * (0.5 + 0.5 * Math.sin(y * 0.6 - t * 2)));
           b.fillStyle = `rgba(${l.rgb},${l.a * s * (1 - u)})`;
@@ -1728,8 +2896,8 @@ export class IslandScene {
       const sx = src.x + this.off.sky;
       b.fillStyle = this.sunPos.vis ? css(this.tint, 0.7) : 'rgba(200,215,255,0.45)';
       for (let i = 0; i < 40; i++) {
-        const y = wY + 1 + Math.floor(r() * (LH - wY));
-        const spread = 6 + (y - wY) * 0.9;
+        const y = y0 + 1 + Math.floor(r() * (LH - y0));
+        const spread = 6 + (y - y0) * 0.9;
         b.fillRect(Math.round(sx + (r() - 0.5) * spread * 2), y, 1 + Math.floor(r() * 3), 1);
       }
     }
@@ -1852,11 +3020,13 @@ export class IslandScene {
   private drawBeam() {
     const b = this.b;
     const { x, y } = this.props.lighthouse;
-    const lx = x + this.off.isl;
+    const big = this.beamLayer === 'fg';
+    const lx = x + (big ? this.off.fg : this.off.isl);
     const a = Math.sin(this.t * 0.45);
-    const ang = 0.12 + a * 0.22;
-    const spread = 0.05 + 0.04 * Math.abs(Math.cos(this.t * 0.45));
-    const len = this.LW * 0.6;
+    // de près, le faisceau balaie tout le ciel ; de loin, il rase la mer
+    const ang = big ? Math.PI + 0.1 + (a * 0.5 + 0.5) * (Math.PI - 0.2) : 0.12 + a * 0.22;
+    const spread = (big ? 0.08 : 0.05) + 0.04 * Math.abs(Math.cos(this.t * 0.45));
+    const len = this.LW * (big ? 1.1 : 0.6);
     b.save();
     b.globalCompositeOperation = 'lighter';
     const g = b.createRadialGradient(lx, y, 1, lx, y, len);
@@ -1898,12 +3068,12 @@ export class IslandScene {
     const b = this.b;
     const r = this.rng;
     const { chimney, treeX } = this.props;
-    if (r() < dt * 3) this.parts.push({ x: chimney.x + 1, y: chimney.y, vx: 1 + this.weather.wind * 4, vy: -5, life: 0, max: 4 + r() * 2, kind: 'smoke' });
-    if (this.nf < 0.8 && r() < dt * 0.6) this.parts.push({ x: treeX - 20 + r() * 40, y: this.gY - 55, vx: 3, vy: 6, life: 0, max: 8, kind: 'leaf' });
+    if (chimney.x > -900 && r() < dt * 3) this.parts.push({ x: chimney.x + 1, y: chimney.y, vx: 1 + this.weather.wind * 4, vy: -5, life: 0, max: 4 + r() * 2, kind: 'smoke' });
+    if (treeX > -900 && this.nf < 0.8 && r() < dt * 0.6) this.parts.push({ x: treeX - 20 + r() * 40, y: this.gY - 55, vx: 3, vy: 6, life: 0, max: 8, kind: 'leaf' });
     const night = this.nf > 0.6;
     const kind = night ? 'fly' : 'mote';
     const want = night ? 26 : this.nf < 0.3 ? 14 : 8;
-    if (this.parts.filter((q) => q.kind === kind).length < want && r() < 0.3)
+    if (this.opts.place && this.parts.filter((q) => q.kind === kind).length < want && r() < 0.3)
       this.parts.push({ x: M + r() * this.LW, y: this.gY - 4 - r() * (night ? 30 : 50), vx: (r() - 0.5) * 6, vy: (r() - 0.5) * 3, life: 0, max: 6 + r() * 6, kind });
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const q = this.parts[i];
@@ -1913,7 +3083,8 @@ export class IslandScene {
         continue;
       }
       const u = q.life / q.max;
-      if (q.kind === 'splash' || q.kind === 'spark') q.vy += 40 * dt;
+      if (q.kind === 'splash' || q.kind === 'spark' || q.kind === 'spray') q.vy += 40 * dt;
+      if (q.kind === 'drip') q.vy += 60 * dt;
       if (q.kind === 'leaf') q.vx = 4 + Math.sin(q.life * 3) * 8;
       if (q.kind === 'fly' || q.kind === 'mote') {
         q.vx += Math.sin(q.life * 2 + q.y) * dt * 4;
@@ -1922,7 +3093,7 @@ export class IslandScene {
       q.x += q.vx * dt;
       q.y += q.vy * dt;
       if (q.life < 0) continue;
-      const off = q.kind === 'splash' || q.kind === 'ripple' || q.kind === 'ismoke' ? this.off.isl : this.off.fg;
+      const off = q.kind === 'wake' ? 0 : q.kind === 'splash' || q.kind === 'ripple' || q.kind === 'ismoke' ? this.off.isl : this.off.fg;
       const x = Math.round(q.x + off);
       const y = Math.round(q.y);
       if (q.kind === 'smoke') {
@@ -1939,6 +3110,17 @@ export class IslandScene {
         b.fillRect(x, y, 1, 1);
         b.fillStyle = `rgba(255,210,90,${a * 0.25})`;
         b.fillRect(x - 1, y - 1, 3, 3);
+      } else if (q.kind === 'wake') {
+        b.fillStyle = css(mix(this.pal.seaLight, this.pal.cloud, 0.5), 0.7 * (1 - u));
+        b.fillRect(x, y, 1 + (u < 0.3 ? 1 : 0), 1);
+        b.fillRect(x, y + Math.round(u * 3), 1, 1);
+        b.fillRect(x, y - Math.round(u * 2), 1, 1);
+      } else if (q.kind === 'spray') {
+        b.fillStyle = css(mix(this.pal.seaLight, this.pal.cloud, 0.6), 0.85 * (1 - u));
+        b.fillRect(x, y, 1, 1);
+      } else if (q.kind === 'drip') {
+        b.fillStyle = 'rgba(160,240,230,0.7)';
+        b.fillRect(x, y, 1, 2);
       } else if (q.kind === 'dust') {
         b.fillStyle = css(mix(this.pal.dirt, this.pal.sandLight, 0.5), 0.6 * (1 - u));
         b.fillRect(x, y, 1 + (u < 0.4 ? 1 : 0), 1);
@@ -1982,31 +3164,43 @@ export class IslandScene {
     }
   }
 
-  private drawFog() {
+  private drawFog(amount: number) {
     const b = this.b;
     const c = mix(this.pal.skyBot, hex('#dfe6ea'), 0.4 - this.nf * 0.3);
+    const base = this.opts.place ? this.gY - 40 : this.hY - 8;
     for (let band = 0; band < 3; band++) {
-      const y0 = this.hY - 8 + band * 14;
+      const y0 = base + band * 14;
+      const drift = Math.round(Math.sin(this.t * 0.1 + band) * 8);
       for (let y = 0; y < 10; y++) {
-        b.fillStyle = css(c, this.weather.fog * 0.35 * Math.sin((y / 10) * Math.PI));
-        b.fillRect(0, y0 + y, this.LW, 1);
+        b.fillStyle = css(c, amount * 0.35 * Math.sin((y / 10) * Math.PI));
+        b.fillRect(drift - 10, y0 + y, this.LW + 20, 1);
       }
     }
   }
 
   private drawLights() {
-    if (this.nf <= 0.3) return;
     const b = this.b;
     const strength = clamp((this.nf - 0.3) * 1.6);
     b.save();
     b.globalCompositeOperation = 'lighter';
     const glow = (x: number, y: number, rad: number, rgb: string, a: number) => {
+      if (a <= 0.003) return;
       const g = b.createRadialGradient(x, y, 0, x, y, rad);
       g.addColorStop(0, `rgba(${rgb},${a})`);
       g.addColorStop(1, `rgba(${rgb},0)`);
       b.fillStyle = g;
       b.fillRect(x - rad, y - rad, rad * 2, rad * 2);
     };
+    // lumières ponctuelles : cristaux (toujours), runes, fenêtres, lanternes lointaines
+    for (const g of this.glows) {
+      const pulse = 0.85 + 0.15 * Math.sin(this.t * 1.7 + g.x * 0.3);
+      const a = g.always ? g.a * (0.45 + 0.55 * strength) * pulse : g.a * strength * pulse;
+      glow(g.x + (g.layer === 'fg' ? this.off.fg : this.off.isl), g.y, g.r, g.rgb, a);
+    }
+    if (this.nf <= 0.3) {
+      b.restore();
+      return;
+    }
     for (const l of this.props.lanterns) {
       const x = l.x + this.off.fg;
       const flick = 0.85 + 0.15 * Math.sin(this.t * 13 + l.x) * Math.sin(this.t * 7.3);
@@ -2021,20 +3215,22 @@ export class IslandScene {
       b.restore();
     }
     const cab = this.props.cabin;
-    glow(cab.x + this.off.fg + Math.round(cab.w * 0.55) + 4, cab.y + 6, 20, '120,210,255', 0.22 * strength);
-    b.save();
-    b.translate(cab.x + this.off.fg + Math.round(cab.w * 0.55) + 4, this.gY + 1);
-    b.scale(1.4, 0.2);
-    glow(0, 0, 22, '120,210,255', 0.25 * strength);
-    b.restore();
+    if (cab.w) glow(cab.x + this.off.fg + Math.round(cab.w * 0.55) + 4, cab.y + 6, 20, '120,210,255', 0.22 * strength);
+    if (cab.w) {
+      b.save();
+      b.translate(cab.x + this.off.fg + Math.round(cab.w * 0.55) + 4, this.gY + 1);
+      b.scale(1.4, 0.2);
+      glow(0, 0, 22, '120,210,255', 0.25 * strength);
+      b.restore();
+    }
     for (const m of this.props.mushrooms) glow(m.x + this.off.fg, m.y, 5, '95,214,200', 0.35 * strength);
-    if (Math.floor(this.t * 1.2) % 2 === 0) {
+    if (this.props.antenna.x > -900 && Math.floor(this.t * 1.2) % 2 === 0) {
       b.fillStyle = '#ff5a4a';
       b.fillRect(this.props.antenna.x + this.off.fg, this.props.antenna.y, 1, 1);
       glow(this.props.antenna.x + this.off.fg, this.props.antenna.y, 5, '255,80,60', 0.5 * strength);
     }
     // fenêtres de la maison du gardien
-    glow(this.props.ichim.x + this.off.isl - 3 * this.ls, this.props.ichim.y + 12, 10, '255,200,110', 0.15 * strength);
+    if (!this.opts.place && this.props.ichim.x > -900) glow(this.props.ichim.x + this.off.isl - 3 * this.ls, this.props.ichim.y + 12, 10, '255,200,110', 0.15 * strength);
     b.restore();
   }
 

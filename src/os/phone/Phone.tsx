@@ -13,6 +13,7 @@ import { makeSequenceDetector, TOUCH_SEQ } from '../konami';
 import { discover } from '../secrets';
 import { useSearch } from '../Launcher';
 import { sfx } from '../sound';
+import { getScene } from '../Wallpaper';
 
 const DOCK: AppId[] = ['pip', 'mail', 'chess', 'bestiary'];
 
@@ -101,7 +102,11 @@ function Home() {
         const dy = e.clientY - s.y;
         const dist = Math.hypot(dx, dy);
         if (dist < 10) {
-          if (!(e.target as HTMLElement).closest('button, input')) detector('tap');
+          if (!(e.target as HTMLElement).closest('button, input, [role="listitem"], .widget')) {
+            detector('tap');
+            // un toucher dans le vide atteint le paysage : lieu où accoster, créature…
+            getScene()?.click(e.clientX, e.clientY);
+          }
         } else if (dist > 28) detector(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : dy > 0 ? 'ArrowDown' : 'ArrowUp');
         start.current = null;
       }}

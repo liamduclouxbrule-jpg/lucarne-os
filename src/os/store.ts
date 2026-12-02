@@ -57,6 +57,12 @@ export interface Progress {
   discovered: string[];
   /** Visite guidée de Mochi déjà vue. */
   welcomed: boolean;
+  /** Côté de l'île d'où l'on regarde (mouillage du voilier). */
+  side: 'sud' | 'est' | 'nord' | 'ouest';
+  /** Lieu où l'on a accosté (null : au large). */
+  place: string | null;
+  /** Lieux aperçus en faisant le tour de l'île. */
+  places: string[];
 }
 
 export interface OSState {
@@ -105,6 +111,9 @@ export const initialProgress = (): Progress => ({
   pipAsked: false,
   discovered: ['pimpoule', 'goeminet', 'crabelin'],
   welcomed: false,
+  side: 'sud',
+  place: null,
+  places: ['station'],
 });
 
 const initialSettings = (): Settings => ({ sound: true, theme: 'auto', motion: 'auto', showHidden: false, music: true, musicVolume: 0.5 });

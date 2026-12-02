@@ -12,6 +12,8 @@ import { creatureSVG } from '../../world/genome';
 import { NOTES, NOTE_REGION } from '../../content/notes';
 import { mulberry32 } from '../../world/rng';
 import { generateMap, mapToWorld, MAP_RES, REGION_IDS, worldToMap, type MapData } from './mapRender';
+import { PLACES, SIDES, SIDE_ANGLE, SIDE_NAMES, placesOn, tourArc, tourPoint, type PlaceId, type Side } from '../../world/places';
+import { useUI } from '../../os/store';
 import './map.css';
 
 let cached: MapData | null = null;
@@ -129,6 +131,11 @@ export default function MapApp({ props, win, setTitle }: AppProps) {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const dragInfo = useRef<{ x: number; y: number; moved: boolean; pinch?: number } | null>(null);
   const raf = useRef(0);
+  const side = useOS((s) => (s.progress.side ?? 'sud') as Side);
+  const placesSeen = useOS((s) => s.progress.places ?? ['station']);
+  /** Le tour de l'île en voilier, animé sur la carte. */
+  const tour = useRef<{ from: Side; to: Side; a0: number; a1: number; t0: number; dur: number; place: PlaceId | null } | null>(null);
+  const [sailing, setSailing] = useState<Side | null>(null);
 
   useEffect(() => {
     if (cached) return;
@@ -250,23 +257,127 @@ export default function MapApp({ props, win, setTitle }: AppProps) {
       }
     }
     ctx.textAlign = 'left';
-    // La station d'Iris
-    const st = worldToMap(HABITATS.anse.c[0] + 0.035, HABITATS.anse.c[1] - 0.02);
-    const sx = ox + st.u * s;
-    const sy = oy + st.v * s;
-    ctx.fillStyle = '#f2542d';
-    ctx.strokeStyle = '#1b2130';
+    // --- Navigation : route autour de l'île, bouées des mouillages, lieux aperçus, voilier
+    const W2S = (x: number, y: number) => {
+      const q = worldToMap(x, y);
+      return [ox + q.u * s, oy + q.v * s] as const;
+    };
+    ctx.save();
+    ctx.setLineDash([3, 6]);
+    ctx.strokeStyle = 'rgba(27,33,48,0.28)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(sx, sy - 9);
-    ctx.lineTo(sx + 7, sy);
-    ctx.lineTo(sx - 7, sy);
-    ctx.closePath();
-    ctx.fill();
+    for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.05) {
+      const [x, y] = W2S(...tourPoint(a));
+      if (a === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
     ctx.stroke();
-    ctx.font = '700 10px Atkinson, sans-serif';
-    ctx.fillStyle = '#1b2130';
-    ctx.fillText('Station', sx + 9, sy);
+    ctx.setLineDash([]);
+    for (const sd of SIDES) {
+      const [x, y] = W2S(...tourPoint(SIDE_ANGLE[sd]));
+      const here = sd === side && !tour.current;
+      ctx.fillStyle = here ? '#f2542d' : '#f5f0e6';
+      ctx.strokeStyle = '#1b2130';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = here ? '#fff' : '#1b2130';
+      ctx.font = '700 9px Atkinson, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(sd[0].toUpperCase(), x, y + 3);
+      ctx.font = '600 10px Atkinson, sans-serif';
+      ctx.fillStyle = 'rgba(27,33,48,0.75)';
+      ctx.fillText(SIDE_NAMES[sd], x, y + (SIDE_ANGLE[sd] > 0 ? 20 : -12));
+    }
+    for (const pl of PLACES) {
+      if (!placesSeen.includes(pl.id)) continue;
+      const [x, y] = W2S(pl.world[0], pl.world[1]);
+      ctx.fillStyle = '#ffcf5a';
+      ctx.strokeStyle = '#1b2130';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 6);
+      ctx.lineTo(x + 5, y);
+      ctx.lineTo(x, y + 6);
+      ctx.lineTo(x - 5, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'italic 600 11px Fraunces, Georgia, serif';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(245,240,230,0.9)';
+      ctx.textAlign = 'left';
+      ctx.strokeText(pl.name, x + 8, y + 4);
+      ctx.fillStyle = '#1b2130';
+      ctx.fillText(pl.name, x + 8, y + 4);
+    }
+    // le voilier
+    let ba = SIDE_ANGLE[side];
+    let dirSign = 1;
+    const tr = tour.current;
+    if (tr) {
+      const u = Math.min(1, (performance.now() - tr.t0) / tr.dur);
+      const e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+      ba = tr.a0 + (tr.a1 - tr.a0) * e;
+      dirSign = Math.sign(tr.a1 - tr.a0) || 1;
+      // sillage
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let k = 0; k <= 24; k++) {
+        const a = tr.a0 + (ba - tr.a0) * (k / 24);
+        const [x, y] = W2S(...tourPoint(a));
+        if (k === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      if (u >= 1) finishTour();
+    }
+    {
+      const [bx, by] = W2S(...tourPoint(ba));
+      const [nx, ny] = W2S(...tourPoint(ba + 0.02 * dirSign));
+      const heading = Math.atan2(ny - by, nx - bx);
+      const flip = Math.cos(heading) < 0 ? -1 : 1;
+      const bob = Math.sin(performance.now() / 300) * 1.2;
+      ctx.translate(bx, by + bob);
+      ctx.scale(flip, 1);
+      ctx.fillStyle = '#7a4a2c';
+      ctx.strokeStyle = '#1b2130';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-11, -2);
+      ctx.lineTo(11, -2);
+      ctx.lineTo(7, 4);
+      ctx.lineTo(-8, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-1, -2);
+      ctx.lineTo(-1, -22);
+      ctx.stroke();
+      ctx.fillStyle = '#fbf5e6';
+      ctx.beginPath();
+      ctx.moveTo(-2, -21);
+      ctx.lineTo(-2, -4);
+      ctx.lineTo(-13, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(1, -19);
+      ctx.lineTo(1, -4);
+      ctx.lineTo(9, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#e0503a';
+      ctx.fillRect(-1, -25, -6, 3);
+    }
+    ctx.restore();
     if (marker) {
       const m = worldToMap(marker.x, marker.y);
       const mx = ox + m.u * s;
@@ -304,7 +415,42 @@ export default function MapApp({ props, win, setTitle }: AppProps) {
     ctx.textAlign = 'center';
     ctx.fillText('N', 0, -24 + 0);
     ctx.restore();
-  }, [data, revealed, sel, marker]);
+  }, [data, revealed, sel, marker, side, placesSeen]);
+
+  /** Arrivée au mouillage : la côte change sur le fond d'écran, les lieux de ce côté apparaissent. */
+  const finishTour = () => {
+    const tr = tour.current;
+    if (!tr) return;
+    tour.current = null;
+    setSailing(null);
+    const st = useOS.getState();
+    const seen = st.progress.places ?? ['station'];
+    const fresh = placesOn(tr.to).filter((p) => !seen.includes(p.id));
+    st.patchProgress({ side: tr.to, place: tr.place, places: [...seen, ...fresh.map((p) => p.id)] });
+    sfx(fresh.length ? 'secret' : 'click');
+    if (fresh.length)
+      useUI.getState().notify({
+        icon: 'info',
+        title: fresh.length === 1 ? `Nouveau lieu en vue : ${fresh[0].name}` : `${fresh.length} nouveaux lieux en vue`,
+        body: `${fresh.map((p) => p.blurb).join(' ')} Clique dessus sur le fond d'écran pour y accoster.`,
+        timeout: 7000,
+      });
+  };
+
+  const startTour = (to: Side, place: PlaceId | null = null) => {
+    if (tour.current) return;
+    const from = (useOS.getState().progress.side ?? 'sud') as Side;
+    if (to === from) {
+      useOS.getState().patchProgress({ place });
+      return;
+    }
+    const { a0, a1 } = tourArc(from, to);
+    const reduced = useOS.getState().settings.motion === 'reduce' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    tour.current = { from, to, a0, a1, t0: performance.now(), dur: reduced ? 400 : 1400 + Math.abs(a1 - a0) * 900, place };
+    useOS.getState().patchProgress({ place: null });
+    setSailing(to);
+    sfx('open');
+  };
 
   // Boucle de rendu légère (animations de sélection et de révélation)
   useEffect(() => {
@@ -394,6 +540,26 @@ export default function MapApp({ props, win, setTitle }: AppProps) {
     if (pointers.current.size > 0) return;
     dragInfo.current = null;
     if (!d || d.moved || !data) return;
+    {
+      const r = canvas.current!.getBoundingClientRect();
+      const { s, ox, oy } = view.current;
+      const px = e.clientX - r.left;
+      const py = e.clientY - r.top;
+      const near = (x: number, y: number, rad: number) => {
+        const q = worldToMap(x, y);
+        return Math.hypot(ox + q.u * s - px, oy + q.v * s - py) < rad;
+      };
+      for (const sd of SIDES)
+        if (near(...tourPoint(SIDE_ANGLE[sd]), 16)) {
+          startTour(sd);
+          return;
+        }
+      for (const pl of PLACES)
+        if (placesSeen.includes(pl.id) && near(pl.world[0], pl.world[1], 12)) {
+          startTour(pl.side, pl.id);
+          return;
+        }
+    }
     const w = toWorld(e.clientX, e.clientY);
     const { u, v } = worldToMap(w.x, w.y);
     const i = Math.floor(u * MAP_RES);
@@ -483,6 +649,18 @@ export default function MapApp({ props, win, setTitle }: AppProps) {
             </button>
           </div>
         )}
+        <div className="mp-nav" role="group" aria-label="Navigation autour de l'île">
+          <span className="mp-nav-txt">
+            {sailing ? `⛵ En route vers la ${SIDE_NAMES[sailing].toLowerCase()}…` : `⛵ Au mouillage : ${SIDE_NAMES[side].toLowerCase()}. Touche une bouée pour faire le tour de l’île.`}
+          </span>
+          <span className="mp-nav-btns">
+            {SIDES.map((sd) => (
+              <button key={sd} className={`btn btn-sm${sd === side ? ' is-here' : ''}`} onClick={() => startTour(sd)} disabled={!!sailing} aria-pressed={sd === side}>
+                {sd[0].toUpperCase() + sd.slice(1)}
+              </button>
+            ))}
+          </span>
+        </div>
         <div className="mp-coords" aria-live="off">
           {coords ? `E ${coords.e} · N ${coords.n}` : `${revealed.size - (revealed.has('ilot') ? 1 : 0)}/6 régions explorées`}
         </div>

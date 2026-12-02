@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-02T12:19:19.366Z",
+ "generatedAt": "2026-12-02T15:26:35.957Z",
  "commits": [
   {
    "hash": "e4b6a92",
@@ -85,20 +85,25 @@
    "hash": "a8e2840",
    "date": "2026-12-02T12:03:36+00:00",
    "subject": "Île agrandie (roche, sable fin, forêt), jeux de lumière et d'ombre, reflets dans l'eau"
+  },
+  {
+   "hash": "10c2156",
+   "date": "2026-12-02T12:21:08+00:00",
+   "subject": "Détails (phare, maison du gardien, ponton, moutons, goélands, cabane), soleil réaliste, animations des créatures à 4 images"
   }
  ],
  "stats": {
-  "commits": 17,
-  "files": 130,
-  "codeFiles": 120,
-  "lines": 21174,
+  "commits": 18,
+  "files": 132,
+  "codeFiles": 122,
+  "lines": 22814,
   "byExt": {
-   "ts": 9850,
+   "ts": 11129,
    "mjs": 87,
-   "tsx": 6192,
-   "css": 5045
+   "tsx": 6432,
+   "css": 5166
   },
-  "unitTests": 164,
+  "unitTests": 167,
   "e2eTests": 15,
   "puzzles": 87,
   "creatures": 40,
@@ -132,6 +137,9 @@
   "Fond d'écran (`src/wallpaper/scene.ts`) : ciel en dégradé tramé (Bayer 4×4), palettes interpolées selon la vraie hauteur du soleil, lune pixel avec sa vraie phase, archipel lointain sur deux plans, île ombrée selon la pente avec forêt de conifères et phare, rive au premier plan (grand arbre, cabane d'Iris éclairée la nuit, lanternes, drapeau de Velune animé, menhirs, champignons luminescents), reflets ondulants dans l'eau, lucioles, fumée, pluie, brouillard, aurore, faisceau du phare.",
   "Créatures (`src/world/sprite.ts`) : sprites 32×32 générés à partir de volumes éclairés, rampes de couleurs à teinte décalée, deux images d'animation. Les mêmes sprites servent partout (bestiaire, notes, notifications, photos).",
   "Île agrandie (≈ toute la largeur, plan moyen) : relief calculé, forêts plantées à plusieurs profondeurs, sommet et cap rocheux, criques de sable fin, phare et maison du gardien, aiguilles rocheuses au large. La roche est découpée en blocs par un bruit cellulaire (Worley) : facettes éclairées, fissures, arêtes, mousse.",
-  "Lumière : direction donnée par la position réelle du soleil (ou de la lune) ; ombres portées dont la longueur dépend de la hauteur du soleil, ombres des nuages qui glissent sur l'île, flaques de lumière des lanternes au sol, colonnes de lumière dans l'eau, scintillement solaire, étalonnage chaud à l'heure dorée et vignettage. Reflet ondulé de l'île et du ciel dans la mer, vagues qui montent sur la plage."
+  "Lumière : direction donnée par la position réelle du soleil (ou de la lune) ; ombres portées dont la longueur dépend de la hauteur du soleil, ombres des nuages qui glissent sur l'île, flaques de lumière des lanternes au sol, colonnes de lumière dans l'eau, scintillement solaire, étalonnage chaud à l'heure dorée et vignettage. Reflet ondulé de l'île et du ciel dans la mer, vagues qui montent sur la plage.",
+  "Détails : phare à balcon, lanterne vitrée, dôme et girouette ; maison du gardien (ardoises, cheminée qui fume, volets, sentier, jardin) ; ponton et barque qui tangue ; moutons qui broutent ; goélands autour du phare. Cabane d'Iris : perron, lampe murale, volets, rideaux, antenne clignotante, bûches, tonneau, mousse sur le toit, gouttière.",
+  "Soleil : halo tramé, assombrissement centre-bord, lueur d'horizon au coucher, scintillement en croix et reflets d'objectif. Ombres des nuages aussi sur la rive.",
+  "Animation des créatures : cycle de marche à 4 images (balancement du corps et de la queue), clignement des yeux, regard en arrière, petits sauts avec poussière, vol en battements/plané, ondes à la surface de l'eau."
  ]
 }
