@@ -27,7 +27,7 @@ export function imageSVG(ref: ImageRef): string {
 <path d="M0 210 Q100 180 200 200 T400 190 V300 H0Z" fill="${h.color}" opacity=".85"/>
 <path d="M0 240 Q120 220 240 236 T400 230 V300 H0Z" fill="${h.color}"/>
 <path d="M0 240 Q120 220 240 236 T400 230 V300 H0Z" fill="#000" opacity=".18"/>
-<g transform="translate(110 70) scale(1.8)">${inner(creatureSVG(c, { uid: 'ph' + c.id, shadow: true }))}</g>
+<g transform="translate(120 66) scale(5)" shape-rendering="crispEdges">${inner(creatureSVG(c, { uid: 'ph' + c.id, shadow: true }))}</g>
 <rect width="400" height="300" fill="url(#pv)"/>
 <text x="384" y="286" text-anchor="end" font-family="monospace" font-size="14" fill="#ffb347" opacity=".9">${c.first.split('-').reverse().join(' ')}</text>
 </svg>`;
@@ -38,7 +38,7 @@ export function imageSVG(ref: ImageRef): string {
 <rect width="400" height="300" fill="#f4ecd9"/>
 <g stroke="#2a6f8f" stroke-opacity=".12">${Array.from({ length: 14 }, (_, i) => `<line x1="0" x2="400" y1="${22 + i * 20}" y2="${22 + i * 20}"/>`).join('')}</g>
 <line x1="36" x2="36" y1="0" y2="300" stroke="#f2542d" stroke-opacity=".35"/>
-<g transform="translate(120 40) scale(1.7)" style="filter:grayscale(1) sepia(.7) contrast(1.15)">${inner(creatureSVG(c, { uid: 'cq' + c.id }))}</g>
+<g transform="translate(128 40) scale(4.6)" shape-rendering="crispEdges" style="filter:grayscale(1) sepia(.7) contrast(1.15)">${inner(creatureSVG(c, { uid: 'cq' + c.id }))}</g>
 <text x="56" y="272" font-family="Fraunces, Georgia, serif" font-style="italic" font-size="20" fill="#3d3326">${c.name}</text>
 <text x="56" y="290" font-family="Georgia, serif" font-style="italic" font-size="12" fill="#6b5c45">${c.latin} — ${c.size} cm</text>
 <path d="M300 250 h70 M300 246 v8 M335 248 v4 M370 246 v8" stroke="#3d3326" stroke-width="1.2"/>
@@ -76,7 +76,7 @@ ${print(110, 210, 20)}${print(160, 160, 30)}${print(215, 135, 15)}${print(270, 9
 <rect width="400" height="300" fill="url(#vs)"/>
 ${Array.from({ length: 50 }, (_, i) => `<circle cx="${(i * 89) % 400}" cy="${(i * 37) % 170}" r="${i % 5 === 0 ? 1.4 : 0.7}" fill="#fffbe8" opacity=".8"/>`).join('')}
 <path d="M0 250 Q140 200 220 230 T400 220 V300 H0Z" fill="#101a2e"/>
-<g transform="translate(120 40) scale(1.6)">${inner(creatureSVG({ ...creatureById('veilleur')! }, { uid: 'vph' }))}</g>
+<g transform="translate(110 30) scale(4.4)" shape-rendering="crispEdges">${inner(creatureSVG({ ...creatureById('veilleur')! }, { uid: 'vph' }))}</g>
 <text x="388" y="290" text-anchor="end" font-family="monospace" font-size="12" fill="#ffb347">îlot sans nom</text>
 </svg>`;
     case 'user':

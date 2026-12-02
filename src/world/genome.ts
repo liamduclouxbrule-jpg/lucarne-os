@@ -1,3 +1,4 @@
+import { spriteSVG } from './sprite';
 import type { Creature } from './creatures';
 import { mulberry32, pick, range, type Rng } from './rng';
 
@@ -89,6 +90,11 @@ export interface SvgOptions {
 let uidCounter = 0;
 
 export function creatureSVG(c: Creature, opts: SvgOptions = {}): string {
+  return spriteSVG(c, { animated: opts.animated, silhouette: opts.silhouette, px: opts.px });
+}
+
+/** Ancien rendu vectoriel (conservé pour référence, non utilisé). */
+export function creatureVectorSVG(c: Creature, opts: SvgOptions = {}): string {
   if (c.id === 'veilleur') return veilleurSVG(opts);
   const r = mulberry32(c.seed);
   const pal = paletteFor(c);

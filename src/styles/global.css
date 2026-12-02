@@ -1695,3 +1695,25 @@ button.chip:hover {
 .vw-species-art svg {
   animation: cr-float 3s ease-in-out infinite;
 }
+
+/* Créatures en pixel art : deux images qui alternent */
+.creature-svg.pixel {
+  image-rendering: pixelated;
+}
+.creature-svg.pixel.is-animated .px-f1 {
+  visibility: hidden;
+  animation: px-frame 0.9s steps(1) infinite;
+}
+.creature-svg.pixel.is-animated .px-f0 {
+  animation: px-frame0 0.9s steps(1) infinite;
+}
+@keyframes px-frame {
+  50% {
+    visibility: visible;
+  }
+}
+@keyframes px-frame0 {
+  50% {
+    visibility: hidden;
+  }
+}

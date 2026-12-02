@@ -22,3 +22,8 @@
 - La « bonne question » (secret 11) est détectée côté client par une expression régulière, avec une réponse écrite à la main, identique en ligne et hors ligne.
 - Secret radio : validé après 3 s d'écoute de 106,6 MHz ; les fragments s'affichent dans la boîte de mot de passe (le 3e en morse, à décoder avec la note « Aide-mémoire morse »).
 - Finale : superposition chargée à la demande ; le Veilleur est dessiné derrière l'île (il « se lève ») ; après la finale, il reste visible la nuit, à demi levé.
+
+## Direction artistique : pixel art (refonte)
+- Retour utilisateur : le rendu vectoriel faisait « enfantin ». Passage complet au **pixel art** : la scène est rendue en basse résolution (≈1 pixel logique pour 3 écran) puis agrandie sans lissage.
+- Fond d'écran (`src/wallpaper/scene.ts`) : ciel en dégradé tramé (Bayer 4×4), palettes interpolées selon la vraie hauteur du soleil, lune pixel avec sa vraie phase, archipel lointain sur deux plans, île ombrée selon la pente avec forêt de conifères et phare, rive au premier plan (grand arbre, cabane d'Iris éclairée la nuit, lanternes, drapeau de Velune animé, menhirs, champignons luminescents), reflets ondulants dans l'eau, lucioles, fumée, pluie, brouillard, aurore, faisceau du phare.
+- Créatures (`src/world/sprite.ts`) : sprites 32×32 générés à partir de volumes éclairés, rampes de couleurs à teinte décalée, deux images d'animation. Les mêmes sprites servent partout (bestiaire, notes, notifications, photos).

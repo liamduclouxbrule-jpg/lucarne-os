@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-02T11:16:37.400Z",
+ "generatedAt": "2026-12-02T11:41:36.924Z",
  "commits": [
   {
    "hash": "e4b6a92",
@@ -70,18 +70,23 @@
    "hash": "7916a7b",
    "date": "2026-12-02T10:45:13+00:00",
    "subject": "Pip hors ligne : répertoire enrichi, mémoire (prénom, sujet, propositions), météo et heure réelles ; statut « éveillé »"
+  },
+  {
+   "hash": "057a7ed",
+   "date": "2026-12-02T11:16:37+00:00",
+   "subject": "Mochi (slime original) et sa visite d'accueil, bestiaire à découvrir avec raretés, musique de fond générative, fond d'écran plus vivant"
   }
  ],
  "stats": {
-  "commits": 14,
-  "files": 129,
-  "codeFiles": 119,
-  "lines": 19918,
+  "commits": 15,
+  "files": 130,
+  "codeFiles": 120,
+  "lines": 20404,
   "byExt": {
-   "ts": 8616,
+   "ts": 9080,
    "mjs": 87,
    "tsx": 6192,
-   "css": 5023
+   "css": 5045
   },
   "unitTests": 164,
   "e2eTests": 15,
