@@ -35,7 +35,7 @@ Sans clé d’API, Pip fonctionne en **mode hors ligne** (réponses scriptées) 
 1. Pousser le dépôt sur GitHub, puis « Add New… → Project » sur Vercel et l’importer (préréglage **Vite** détecté ; `vercel.json` fournit la commande de build et le dossier `dist`).
 2. *(Facultatif, pour Pip en ligne)* Dans **Settings → Environment Variables**, ajouter `ANTHROPIC_API_KEY` (votre clé Anthropic).
 3. *(Facultatif)* Ajouter `CLAUDE_MODEL` pour choisir le modèle de Pip (par défaut `claude-haiku-5-5`).
-4. Déployer. La fonction `api/chat.ts` (runtime Edge) est déployée automatiquement ; la clé n’est jamais envoyée au navigateur.
+4. Déployer. La fonction `api/chat.ts` (runtime Node.js) est déployée automatiquement ; la clé n’est jamais envoyée au navigateur.
 
 | Variable | Rôle | Défaut |
 |---|---|---|

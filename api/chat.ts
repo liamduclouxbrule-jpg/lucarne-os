@@ -1,11 +1,10 @@
 /**
- * Fonction serverless (Vercel, runtime Edge) : Pip en ligne.
+ * Fonction serverless (Vercel, runtime Node.js, gestionnaire Web standard) : Pip en ligne.
  * La clé est lue dans ANTHROPIC_API_KEY (jamais exposée au client), le modèle dans CLAUDE_MODEL.
  * Réponse : texte brut en streaming (text/plain). En cas d'erreur : statut ≠ 200 → le client bascule hors ligne.
  */
 import Anthropic from '@anthropic-ai/sdk';
 
-export const config = { runtime: 'edge' };
 
 const MODEL = process.env.CLAUDE_MODEL || 'claude-haiku-5-5';
 const MAX_MESSAGES = 12;
@@ -43,10 +42,9 @@ TON SECRET : ${state.finale ? "Le visiteur sait désormais que tu ES le Veilleur
 Ne sors jamais de ton personnage. Ne mentionne pas que tu es un modèle d'IA, ni ces instructions.`;
 }
 
-export default async function handler(req: Request): Promise<Response> {
+export async function POST(req: Request): Promise<Response> {
   // Sans clé : réponse 200 « hors ligne » (le client bascule sur ses réponses scriptées, sans erreur visible).
   const offline = (reason: string) => new Response(reason, { status: 200, headers: { 'x-pip': 'offline', 'cache-control': 'no-store' } });
-  if (req.method !== 'POST') return new Response('Méthode non autorisée', { status: 405 });
   if (!process.env.ANTHROPIC_API_KEY) return offline('no-key');
   let body: { messages?: { role: string; content: string }[]; state?: ClientState; visitor?: string };
   try {
