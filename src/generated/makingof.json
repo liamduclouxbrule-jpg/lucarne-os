@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-30T13:54:59.087Z",
+ "generatedAt": "2026-12-02T10:45:13.848Z",
  "commits": [
   {
    "hash": "e4b6a92",
@@ -50,20 +50,35 @@
    "hash": "0fcfa27",
    "date": "2026-11-30T13:54:58+00:00",
    "subject": "Phase 8 : Making-of (chronologie, statistiques, décisions, prompt, moteur en direct), README, vérification finale"
+  },
+  {
+   "hash": "187117a",
+   "date": "2026-11-30T13:54:59+00:00",
+   "subject": "Making-of : chronologie à jour"
+  },
+  {
+   "hash": "b4e6f7d",
+   "date": "2026-11-30T15:01:28+00:00",
+   "subject": "Ignorer les fichiers bundle git"
+  },
+  {
+   "hash": "702ba09",
+   "date": "2026-12-02T10:34:20+00:00",
+   "subject": "Pip : fonction Node.js au lieu d'Edge (dépendance optionnelle du SDK refusée par Edge)"
   }
  ],
  "stats": {
-  "commits": 10,
+  "commits": 13,
   "files": 125,
   "codeFiles": 115,
-  "lines": 18623,
+  "lines": 18895,
   "byExt": {
-   "ts": 7867,
+   "ts": 8139,
    "mjs": 87,
    "tsx": 5968,
    "css": 4701
   },
-  "unitTests": 157,
+  "unitTests": 164,
   "e2eTests": 15,
   "puzzles": 87,
   "creatures": 40,
@@ -87,7 +102,7 @@
   "Carte : rendu 420×420 par tranches (aucun gel de l'interface), mis en cache ; l'îlot caché est recouvert d'une texture de mer copiée à côté tant que les coordonnées ne sont pas saisies.",
   "En thème sombre, les créatures sont posées sur un disque « papier » pour garder le trait d'encre lisible.",
   "`@anthropic-ai/sdk` ajouté (uniquement côté serveur, dans `api/chat.ts`) : SDK officiel pour le streaming ; jamais importé par le client.",
-  "Pip en ligne : runtime Edge de Vercel, texte brut en streaming ; `max_tokens` 400, 12 derniers messages, effort `low`, réflexion désactivée sur Haiku pour que les jetons servent à la réponse.",
+  "Pip en ligne : fonction Node.js de Vercel (le runtime Edge refuse une dépendance optionnelle du SDK), texte brut en streaming ; `max_tokens` 400, 12 derniers messages, effort `low`, réflexion désactivée sur Haiku pour que les jetons servent à la réponse.",
   "Sans clé, en cas de limite ou d'erreur, l'API répond 200 avec `x-pip: offline` : le client bascule sur le moteur scripté sans aucune erreur dans la console. Un middleware Vite fait de même en local.",
   "Limite de 30 messages/jour : compteur côté client (persisté) + compteur en mémoire par instance côté serveur (approximatif, sans base de données).",
   "La « bonne question » (secret 11) est détectée côté client par une expression régulière, avec une réponse écrite à la main, identique en ligne et hors ligne.",

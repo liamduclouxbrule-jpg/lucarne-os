@@ -66,7 +66,7 @@ export default function PipApp(_p: AppProps) {
   });
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [online, setOnline] = useState<boolean | null>(null);
+  const [, setOnline] = useState<boolean | null>(null);
   const finale = useOS((s) => s.progress.finale);
   const scroll = useRef<HTMLDivElement>(null);
 
@@ -158,7 +158,7 @@ export default function PipApp(_p: AppProps) {
         <div>
           <div className="title-font pip-name">Pip{finale ? ' · le Veilleur' : ''}</div>
           <div className="pip-status small">
-            <span className={`pip-dot${busy ? ' is-busy' : ''}`} /> {busy ? 'réfléchit…' : online === false ? 'en veille douce (hors ligne)' : 'éveillé'}
+            <span className={`pip-dot${busy ? ' is-busy' : ''}`} /> {busy ? 'réfléchit…' : 'éveillé'}
           </div>
         </div>
       </header>

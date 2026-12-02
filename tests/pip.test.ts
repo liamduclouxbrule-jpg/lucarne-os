@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseActions, visiblePart, TRUE_QUESTION } from '../src/apps/pip/actions';
-import { offlineReply, type PipState } from '../src/apps/pip/offline';
+import { offlineReply, resetPipMemory, type PipState } from '../src/apps/pip/offline';
+import { beforeEach } from 'vitest';
 
 const st = (o: Partial<PipState> = {}): PipState => ({ secrets: [], fragments: [], notesRead: 0, finale: false, asked: false, ...o });
 
@@ -49,5 +50,41 @@ describe('Pip hors ligne', () => {
   });
   it('toujours une réponse', () => {
     expect(offlineReply('zzzz', st()).length).toBeGreaterThan(10);
+  });
+});
+
+describe('Pip hors ligne : mémoire et contexte', () => {
+  beforeEach(() => resetPipMemory());
+  it('retient le prénom du visiteur', () => {
+    expect(offlineReply('Je m’appelle Liam', st())).toContain('Liam');
+    expect(offlineReply('salut', st())).toContain('Liam');
+    resetPipMemory();
+    expect(offlineReply('je suis perdu', st())).not.toContain('Perdu');
+  });
+  it('« oui » exécute la proposition précédente', () => {
+    const q = offlineReply('je suis triste', st());
+    expect(q).toContain('?');
+    expect(offlineReply('oui', st())).toMatch(/app="(chess|radio)"/);
+  });
+  it('suit le sujet en cours pour une créature', () => {
+    offlineReply('parle-moi du brumeloup', st());
+    expect(offlineReply('et il mange quoi', st())).toContain('omnivore');
+  });
+  it('« ça va » après « et toi ? » n’est pas pris pour une question', () => {
+    offlineReply('comment tu vas ?', st());
+    expect(offlineReply('ça va', st())).toMatch(/Tant mieux|Parfait/);
+  });
+  it('connaît la météo, l’heure et la progression', () => {
+    expect(offlineReply('quel temps fait-il ?', st())).toMatch(/°C|degrés/);
+    expect(offlineReply('quelle heure est-il ?', st())).toMatch(/Il est \d+ h/);
+    expect(offlineReply('où j’en suis ?', st({ secrets: ['hidden', 'trash'] }))).toContain('2 secrets sur 12');
+  });
+  it('après deux incompréhensions, propose un indice', () => {
+    offlineReply('xqzw', st());
+    expect(offlineReply('plop plop', st())).toContain('indice');
+    expect(offlineReply('oui', st()).length).toBeGreaterThan(20);
+  });
+  it('ne répète pas deux fois de suite la même blague', () => {
+    expect(offlineReply('une blague', st())).not.toBe(offlineReply('une autre blague', st()));
   });
 });
